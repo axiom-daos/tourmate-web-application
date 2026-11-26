@@ -72,7 +72,7 @@ export class TourManagementStore {
 
   getToursLength = computed(() => this.tours().length)
 
-  getToursOpenedCount = computed(() => this.tours().filter(t => t.status === 'OPENED').length)
+  getToursOpenedCount = computed(() => this.tourSchedules().filter(t => t.status === 'OPENED').length)
 
   getTotalSpots = computed(() => this.tourSchedules().reduce((sum, ts) => sum + ts.maxCapacity, 0))
 
