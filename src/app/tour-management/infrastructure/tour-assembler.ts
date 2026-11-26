@@ -13,13 +13,13 @@ export class TourAssembler implements BaseAssembler<Tour, TourResource, ToursRes
         id: resource.id,
         agencyId: resource.agencyId,
         details: new TourDetails({
-          title: resource.title,
-          description: resource.description,
-          duration: resource.duration,
-          difficulty: resource.difficulty,
+          title: resource.details.title,
+          description: resource.details.description,
+          duration: resource.details.duration,
+          difficulty: resource.details.difficultyLevel,
           price: new Price({
-            amount: resource.priceAmount,
-            currency: resource.priceCurrency
+            amount: resource.details.price.amount,
+            currency: resource.details.price.currency
           })
         }),
         status: resource.status
@@ -31,13 +31,14 @@ export class TourAssembler implements BaseAssembler<Tour, TourResource, ToursRes
     return {
       id: entity.id,
       agencyId: entity.agencyId,
-      title: entity.details.title,
-      description: entity.details.description,
-      duration: entity.details.duration,
-      difficulty: entity.details.difficulty,
-      priceAmount: entity.details.price.amount,
-      priceCurrency: entity.details.price.currency,
-      status: entity.status
+      status: entity.status,
+      details: {
+        title: entity.details.title,
+        description: entity.details.description,
+        duration: entity.details.duration,
+        difficultyLevel: entity.details.difficulty,
+        price: entity.details.price
+      }
     }
   }
 
