@@ -2,11 +2,15 @@ import {BaseResource, BaseResponse} from '../../shared/infrastructure/base-respo
 
 export interface TourScheduleResource extends BaseResource {
 
-  "id": number,
-  "tourId": number,
-  "departureDatetime": string,
-  "maxCapacity": number,
-  "status": string
+  id: number,
+  status: string,
+  tourId: number,
+  departureDateTime: string
+  maxCapacity: number,
+  participants: {
+    userId: number,
+    joinedAt: Date
+  }[]
 }
 
 
