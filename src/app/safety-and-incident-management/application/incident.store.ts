@@ -3,8 +3,10 @@ import { HttpClient } from '@angular/common/http';
 import { forkJoin } from 'rxjs';
 import { Incident } from '../domain/model/aggregates/incident.entity';
 import { IncidentStatus } from '../domain/model/value-object/incident-status';
+import { IncidentId } from '../domain/model/value-object/incident-id';
 import { environment } from '../../../environments/environment';
 import { IncidentResource } from '../infrastructure/incident-response';
+import { SafetyRoleContext } from './safety-role.context';
 
 @Injectable({
   providedIn: 'root',
@@ -12,6 +14,7 @@ import { IncidentResource } from '../infrastructure/incident-response';
 export class IncidentStore {
   private http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly roleContext = inject(SafetyRoleContext);
   private readonly OFFLINE_STORAGE_KEY = 'tourmate_offline_incidents';
   private readonly API_URL = `${environment.tourmateProviderApiBaseUrl.replace(/\/+$/, '')}/incidents`;
 
@@ -27,9 +30,22 @@ export class IncidentStore {
   readonly error = this.errorSignal.asReadonly();
   readonly syncing = this.syncingSignal.asReadonly();
 
-  readonly pendingSyncIncidents = computed(() =>
-    this.incidentsSignal().filter((inc) => !inc.isSynced),
-  );
+  readonly pendingSyncIncidents = computed(() => {
+    const pending = this.incidentsSignal().filter((incident) => !incident.isSynced);
+    if (this.roleContext.capabilities().canViewAllRecords) return pending;
+    const userId = this.roleContext.userId();
+    return userId === null
+      ? []
+      : pending.filter((incident) => incident.reportedByUserId === userId);
+  });
+
+  readonly visibleIncidents = computed(() => {
+    if (this.roleContext.capabilities().canViewAllRecords) return this.incidentsSignal();
+    const userId = this.roleContext.userId();
+    return userId === null
+      ? []
+      : this.incidentsSignal().filter((incident) => incident.reportedByUserId === userId);
+  });
 
   readonly incidentCount = computed(() => this.incidentsSignal().length);
 
@@ -53,11 +69,10 @@ export class IncidentStore {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
 
-    this.http.get<IncidentResource[]>(this.API_URL).subscribe({
+    this.http.get<IncidentResource[]>(this.API_URL, this.requestOptions()).subscribe({
       next: (resources) => {
         const remoteIncidents = resources.map(
-          (resource) =>
-            new Incident({ ...resource, id: Number(resource.id), isSynced: true }),
+          (resource) => new Incident({ ...resource, id: Number(resource.id), isSynced: true }),
         );
         const pendingLocalIncidents = this.pendingSyncIncidents().filter(
           (local) =>
@@ -81,7 +96,9 @@ export class IncidentStore {
         }
       },
       error: (error) => {
-        this.errorSignal.set('incidents.load_error');
+        this.errorSignal.set(
+          error.status === 403 ? 'incidents.access_denied' : 'incidents.load_error',
+        );
         this.loadingSignal.set(false);
         console.error('Error fetching incidents from API', error);
       },
@@ -128,9 +145,18 @@ export class IncidentStore {
   }
 
   public addIncident(incident: Incident) {
-    if (!incident.uuid) {
-      incident.uuid = 'off-' + Math.random().toString(36).substring(2, 9);
+    if (!this.roleContext.capabilities().canCreateIncident) {
+      this.errorSignal.set('incidents.access_denied');
+      return;
     }
+    if (
+      !this.roleContext.capabilities().canViewAllRecords &&
+      incident.reportedByUserId !== this.roleContext.userId()
+    ) {
+      this.errorSignal.set('incidents.access_denied');
+      return;
+    }
+    if (!this.isUuid(incident.uuid)) incident.uuid = IncidentId.generate().value;
 
     const updated = [incident, ...this.incidentsSignal()];
     this.incidentsSignal.set(updated);
@@ -146,12 +172,11 @@ export class IncidentStore {
       reportedAt: incident.reportedAt,
       status: incident.status,
       severity: incident.severity,
-      isSynced: true,
       resolutionNote: incident.resolutionNote,
       reporterRole: incident.reporterRole,
     };
 
-    this.http.post<IncidentResource>(this.API_URL, payload).subscribe({
+    this.http.post<IncidentResource>(this.API_URL, payload, this.requestOptions()).subscribe({
       next: (response) => {
         const current = this.incidentsSignal();
         const synced = current.map((inc) => {
@@ -179,12 +204,20 @@ export class IncidentStore {
       },
       error: (err) => {
         console.warn('Network unavailable, incident kept offline in queue.', err);
-        this.scheduleSyncRetry();
+        if (err.status === 403) {
+          this.errorSignal.set('incidents.access_denied');
+        } else {
+          this.scheduleSyncRetry();
+        }
       },
     });
   }
 
   public updateIncident(incident: Incident) {
+    if (!this.roleContext.capabilities().canEditIncident) {
+      this.errorSignal.set('incidents.access_denied');
+      return;
+    }
     const current = this.incidentsSignal();
     const existing = current.find(
       (item) =>
@@ -192,6 +225,17 @@ export class IncidentStore {
         (!!incident.uuid && item.uuid === incident.uuid),
     );
     if (!existing) return;
+    if (
+      !this.roleContext.capabilities().canViewAllRecords &&
+      existing.reportedByUserId !== this.roleContext.userId()
+    ) {
+      this.errorSignal.set('incidents.access_denied');
+      return;
+    }
+    if (incident.reportedByUserId !== existing.reportedByUserId) {
+      this.errorSignal.set('incidents.access_denied');
+      return;
+    }
 
     if (!existing.isSynced) {
       const updated = current.map((item) =>
@@ -219,8 +263,6 @@ export class IncidentStore {
     }
 
     const payload = {
-      id: existing.id,
-      uuid: incident.uuid || existing.uuid,
       activeTourId: incident.activeTourId,
       reportedByUserId: incident.reportedByUserId,
       description: incident.description,
@@ -229,30 +271,33 @@ export class IncidentStore {
       reportedAt: incident.reportedAt,
       status: incident.status,
       severity: incident.severity,
-      isSynced: true,
       resolutionNote: incident.resolutionNote,
       reporterRole: incident.reporterRole,
     };
 
-    this.http.put<IncidentResource>(`${this.API_URL}/${existing.id}`, payload).subscribe({
-      next: (resource) => {
-        const updatedIncident = new Incident({
-          ...resource,
-          id: Number(resource.id),
-          isSynced: true,
-        });
-        const updated = this.incidentsSignal().map((item) =>
-          item.id === existing.id ? updatedIncident : item,
-        );
-        this.incidentsSignal.set(updated);
-        this.saveToStorage(updated);
-        this.errorSignal.set(null);
-      },
-      error: (error) => {
-        this.errorSignal.set('incidents.update_error');
-        console.error('Error updating incident in API', error);
-      },
-    });
+    this.http
+      .put<IncidentResource>(`${this.API_URL}/${existing.id}`, payload, this.requestOptions())
+      .subscribe({
+        next: (resource) => {
+          const updatedIncident = new Incident({
+            ...resource,
+            id: Number(resource.id),
+            isSynced: true,
+          });
+          const updated = this.incidentsSignal().map((item) =>
+            item.id === existing.id ? updatedIncident : item,
+          );
+          this.incidentsSignal.set(updated);
+          this.saveToStorage(updated);
+          this.errorSignal.set(null);
+        },
+        error: (error) => {
+          this.errorSignal.set(
+            error.status === 403 ? 'incidents.access_denied' : 'incidents.update_error',
+          );
+          console.error('Error updating incident in API', error);
+        },
+      });
   }
 
   public resolveIncident(incident: Incident, note: string) {
@@ -280,6 +325,10 @@ export class IncidentStore {
   }
 
   public deleteIncident(id: number) {
+    if (!this.roleContext.canDeleteIncident()) {
+      this.errorSignal.set('incidents.access_denied');
+      return;
+    }
     const current = this.incidentsSignal();
     const incident = current.find((item) => Number(item.id) === Number(id));
     if (!incident) return;
@@ -291,7 +340,7 @@ export class IncidentStore {
 
     if (!incident.isSynced || incident.id <= 0) return;
 
-    this.http.delete<void>(`${this.API_URL}/${incident.id}`).subscribe({
+    this.http.delete<void>(`${this.API_URL}/${incident.id}`, this.requestOptions()).subscribe({
       next: () => this.errorSignal.set(null),
       error: (error) => {
         const latest = this.incidentsSignal();
@@ -301,7 +350,9 @@ export class IncidentStore {
           this.incidentsSignal.set(restored);
           this.saveToStorage(restored);
         }
-        this.errorSignal.set('incidents.delete_error');
+        this.errorSignal.set(
+          error.status === 403 ? 'incidents.access_denied' : 'incidents.delete_error',
+        );
         console.error('Error deleting incident from API', error);
       },
     });
@@ -315,13 +366,11 @@ export class IncidentStore {
     if (pending.length === 0) return;
 
     pending.forEach((incident) => {
-      if (!incident.uuid) {
-        incident.uuid = `off-${Math.random().toString(36).substring(2, 9)}`;
-      }
+      if (!this.isUuid(incident.uuid)) incident.uuid = IncidentId.generate().value;
     });
     this.saveToStorage(this.incidentsSignal());
     this.syncingSignal.set(true);
-    this.http.get<IncidentResource[]>(this.API_URL).subscribe({
+    this.http.get<IncidentResource[]>(this.API_URL, this.requestOptions()).subscribe({
       next: (remoteResources) => {
         const remoteByUuid = new Map(
           remoteResources
@@ -337,9 +386,7 @@ export class IncidentStore {
 
         const alreadySynced = current.map((incident) => {
           const remote = serverDuplicates.get(incident.uuid);
-          return remote
-            ? this.toSyncedIncident(incident, Number(remote.id))
-            : incident;
+          return remote ? this.toSyncedIncident(incident, Number(remote.id)) : incident;
         });
         this.incidentsSignal.set(alreadySynced);
         this.saveToStorage(alreadySynced);
@@ -352,35 +399,33 @@ export class IncidentStore {
         }
 
         const requests = toCreate.map((incident) =>
-          this.http.post<IncidentResource>(this.API_URL, {
-            uuid: incident.uuid,
-            activeTourId: incident.activeTourId,
-            reportedByUserId: incident.reportedByUserId,
-            description: incident.description,
-            latitude: incident.latitude,
-            longitude: incident.longitude,
-            reportedAt: incident.reportedAt,
-            status: incident.status,
-            severity: incident.severity,
-            isSynced: true,
-            resolutionNote: incident.resolutionNote,
-            reporterRole: incident.reporterRole,
-          }),
+          this.http.post<IncidentResource>(
+            this.API_URL,
+            {
+              uuid: incident.uuid,
+              activeTourId: incident.activeTourId,
+              reportedByUserId: incident.reportedByUserId,
+              description: incident.description,
+              latitude: incident.latitude,
+              longitude: incident.longitude,
+              reportedAt: incident.reportedAt,
+              status: incident.status,
+              severity: incident.severity,
+              resolutionNote: incident.resolutionNote,
+              reporterRole: incident.reporterRole,
+            },
+            this.requestOptions(),
+          ),
         );
 
         forkJoin(requests).subscribe({
           next: (responses) => {
             const idsByUuid = new Map(
-              responses.map((response, index) => [
-                toCreate[index].uuid,
-                Number(response.id),
-              ]),
+              responses.map((response, index) => [toCreate[index].uuid, Number(response.id)]),
             );
             const synced = this.incidentsSignal().map((incident) => {
               const serverId = idsByUuid.get(incident.uuid);
-              return serverId === undefined
-                ? incident
-                : this.toSyncedIncident(incident, serverId);
+              return serverId === undefined ? incident : this.toSyncedIncident(incident, serverId);
             });
             this.incidentsSignal.set(synced);
             this.saveToStorage(synced);
@@ -439,4 +484,11 @@ export class IncidentStore {
     this.syncRetryTimer = null;
   }
 
+  private requestOptions() {
+    return { headers: this.roleContext.requestHeaders() };
+  }
+
+  private isUuid(value: string): boolean {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  }
 }
