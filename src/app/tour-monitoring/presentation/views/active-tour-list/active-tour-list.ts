@@ -1,6 +1,6 @@
 import {Component, computed, inject, signal} from '@angular/core';
 import {TourMonitoringStore} from '../../../application/tour-monitoring.store';
-import {Router} from '@angular/router';
+import {Router, RouterLink} from '@angular/router';
 import {ActiveTour} from '../../../domain/model/active-tour.entity';
 import {MatButton, MatIconButton} from '@angular/material/button';
 import {MatCardModule} from '@angular/material/card';
@@ -23,6 +23,7 @@ import {MatIconModule} from '@angular/material/icon';
     MatPaginatorModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
+    RouterLink,
     TranslatePipe,
   ],
   templateUrl: './active-tour-list.html',
@@ -39,7 +40,7 @@ export class ActiveTourList {
   protected readonly sortDirection = signal<'asc' | 'desc'>('asc');
 
   protected readonly sortedTours = computed(() => {
-    const tours = [...this.store.activeTours()];
+    const tours = [...this.store.filteredActiveTours()];
     const sortBy = this.sortBy();
     const direction = this.sortDirection() === 'asc' ? 1 : -1;
 
@@ -114,11 +115,13 @@ export class ActiveTourList {
   }
 
   protected guideName(activeTour: ActiveTour): string {
-    const user = activeTour.guide?.user;
-    return user ? `${user.firstName} ${user.lastName}` : '—';
+    return activeTour.guide
+      ? this.store.userDisplayName(activeTour.guide.userId, activeTour.guide.user)
+      : '—';
   }
 
   protected guideInitial(activeTour: ActiveTour): string {
-    return activeTour.guide?.user?.firstName?.charAt(0)?.toUpperCase() ?? 'G';
+    const name = this.guideName(activeTour).replace(/^[@#]/, '');
+    return name && name !== '—' ? name.charAt(0).toUpperCase() : 'G';
   }
 }

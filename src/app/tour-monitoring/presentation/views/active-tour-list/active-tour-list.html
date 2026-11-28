@@ -9,10 +9,16 @@
       <p class="subtitle">{{ 'activeTours.list-description' | translate }}</p>
     </div>
 
-    <button mat-flat-button class="btn-glow-primary" type="button" (click)="navigateToNew()">
-      <mat-icon aria-hidden="true">add</mat-icon>
-      {{ 'activeTours.new' | translate }}
-    </button>
+    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+      <a mat-stroked-button routerLink="/monitoring/guide">
+        <mat-icon aria-hidden="true">compass_calibration</mat-icon>
+        {{ 'tourExecution.nav.guide_view' | translate }}
+      </a>
+      <button mat-flat-button class="btn-glow-primary" type="button" (click)="navigateToNew()">
+        <mat-icon aria-hidden="true">add</mat-icon>
+        {{ 'activeTours.new' | translate }}
+      </button>
+    </div>
   </header>
 
   @if (store.loading()) {
@@ -30,10 +36,10 @@
   }
 
   <section class="active-tour-section" [attr.aria-label]="'activeTours.list-title' | translate">
-    @if (store.activeTours().length > 0) {
+    @if (sortedTours().length > 0) {
       <div class="list-toolbar">
         <p class="results-count" aria-live="polite">
-          {{ 'activeTours.card_count' | translate: { count: store.activeTours().length } }}
+          {{ 'activeTours.card_count' | translate: { count: sortedTours().length } }}
         </p>
         <div class="sort-controls">
           <label for="active-tour-sort">{{ 'activeTours.sort_by' | translate }}</label>

@@ -41,7 +41,7 @@
           }
           @for (guide of store.tourGuides(); track guide.id) {
             <mat-option [value]="guide.id">
-              {{ guide.user ? guide.user.firstName + ' ' + guide.user.lastName : '#' + guide.userId }}
+              {{ store.userDisplayName(guide.userId, guide.user) }}
             </mat-option>
           }
         </mat-select>
