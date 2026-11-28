@@ -1,51 +1,77 @@
 import { Agency } from '../domain/model/agency.entity';
+import { Role } from '../domain/model/role.entity';
 import { TourGuide } from '../domain/model/tour-guide.entity';
 import { User } from '../domain/model/user.entity';
 import { UserRole } from '../domain/model/value-object/user-role';
 import { AgencyAssembler } from './agency-assembler';
+import { RoleAssembler } from './role-assembler';
 import { TourGuideAssembler } from './tour-guide-assembler';
 import { UserAssembler } from './user-assembler';
 
 describe('IAM assemblers', () => {
-  it('maps a user without exposing server-managed credentials', () => {
+  it('maps a backend user resource without exposing server-managed credentials', () => {
     const assembler = new UserAssembler();
     const serverUser = {
       id: 4,
-      email: 'guide@example.com',
-      role: 'GUIDE',
-      firstName: 'Alex',
-      lastName: 'Ramos',
-      passwordHash: 'server-managed-secret',
+      username: 'alex.ramos',
+      roles: ['ROLE_TOUR_GUIDE'],
+      password: 'server-managed-secret',
     };
     const user = assembler.toEntityFromResource(serverUser);
     const resource = assembler.toResourceFromEntity(user);
 
     expect(user).toBeInstanceOf(User);
+    expect(user.username).toBe('alex.ramos');
+    expect(user.roles).toEqual([UserRole.GUIDE]);
+    expect(user.role).toBe(UserRole.GUIDE);
     expect(resource).toEqual({
       id: 4,
-      email: 'guide@example.com',
-      role: 'GUIDE',
-      firstName: 'Alex',
-      lastName: 'Ramos',
+      username: 'alex.ramos',
+      roles: ['ROLE_TOUR_GUIDE'],
     });
-    expect('passwordHash' in resource).toBe(false);
+    expect('password' in resource).toBe(false);
   });
 
   it.each([
+    ['ROLE_ADMIN', UserRole.ADMIN],
+    ['ROLE_AGENCY_OWNER', UserRole.AGENCY_OWNER],
+    ['ROLE_TOUR_GUIDE', UserRole.GUIDE],
+    ['ROLE_USER', UserRole.TOURIST],
     ['ADMIN', UserRole.ADMIN],
     ['AGENCY_OWNER', UserRole.AGENCY_OWNER],
     ['GUIDE', UserRole.GUIDE],
     ['TOURIST', UserRole.TOURIST],
-  ])('normalizes the MockAPI role %s', (apiRole, expectedRole) => {
+  ])('normalizes the IAM role %s', (apiRole, expectedRole) => {
     const user = new UserAssembler().toEntityFromResource({
       id: 9,
-      email: 'traveler@example.com',
-      role: apiRole,
-      firstName: 'Alex',
-      lastName: 'Ramos',
+      username: 'traveler.one',
+      roles: [apiRole],
     });
 
     expect(user.role).toBe(expectedRole);
+  });
+
+  it('builds a sign-up request matching backend SignUpResource', () => {
+    const payload = new UserAssembler().toSignUpRequest({
+      username: '  john.doe ',
+      password: 'SecurePass123!',
+      roles: [UserRole.TOURIST],
+    });
+
+    expect(payload).toEqual({
+      username: 'john.doe',
+      password: 'SecurePass123!',
+      roles: ['ROLE_USER'],
+    });
+  });
+
+  it('maps role resources in both directions', () => {
+    const assembler = new RoleAssembler();
+    const role = assembler.toEntityFromResource({ id: 1, name: 'ROLE_ADMIN' });
+
+    expect(role).toBeInstanceOf(Role);
+    expect(role.name).toBe(UserRole.ADMIN);
+    expect(assembler.toResourceFromEntity(role)).toEqual({ id: 1, name: 'ROLE_ADMIN' });
   });
 
   it('maps agency details in both directions', () => {

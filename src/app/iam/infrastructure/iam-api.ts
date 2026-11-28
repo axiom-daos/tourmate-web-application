@@ -3,9 +3,19 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { BaseApi } from '../../shared/infrastructure/base-api';
 import { Agency } from '../domain/model/agency.entity';
+import {
+  AuthenticatedUser,
+  ResetAllPasswordsResult,
+  ResetPasswordCommand,
+  SignInCommand,
+  SignUpCommand,
+} from '../domain/model/auth.commands';
+import { Role } from '../domain/model/role.entity';
 import { TourGuide } from '../domain/model/tour-guide.entity';
 import { User } from '../domain/model/user.entity';
 import { AgenciesApiEndpoint } from './agencies-api-endpoint';
+import { RolesApiEndpoint } from './roles-api-endpoint';
+import { TokensApiEndpoint } from './tokens-api-endpoint';
 import { TourGuidesApiEndpoint } from './tour-guides-api-endpoint';
 import { UsersApiEndpoint } from './users-api-endpoint';
 
@@ -13,18 +23,30 @@ import { UsersApiEndpoint } from './users-api-endpoint';
 export class IamApi extends BaseApi {
   #http = inject(HttpClient);
   #usersEndpoint = new UsersApiEndpoint(this.#http);
+  #tokensEndpoint = new TokensApiEndpoint(this.#http);
+  #rolesEndpoint = new RolesApiEndpoint(this.#http);
   #agenciesEndpoint = new AgenciesApiEndpoint(this.#http);
   #tourGuidesEndpoint = new TourGuidesApiEndpoint(this.#http);
+
+  signIn = (command: SignInCommand): Observable<AuthenticatedUser> =>
+    this.#tokensEndpoint.signIn(command);
+
+  signUp = (command: SignUpCommand): Observable<User> => this.#usersEndpoint.signUp(command);
+
+  resetPassword = (command: ResetPasswordCommand): Observable<User> =>
+    this.#usersEndpoint.resetPassword(command);
+
+  resetPasswordById = (userId: number, newPassword: string): Observable<User> =>
+    this.#usersEndpoint.resetPasswordById(userId, newPassword);
+
+  resetAllPasswords = (newPassword = '12345678'): Observable<ResetAllPasswordsResult> =>
+    this.#usersEndpoint.resetAllPasswords(newPassword);
 
   getUsers = (): Observable<User[]> => this.#usersEndpoint.getAll();
 
   getUser = (id: number): Observable<User> => this.#usersEndpoint.getById(id);
 
-  createUser = (user: User): Observable<User> => this.#usersEndpoint.create(user);
-
-  updateUser = (user: User): Observable<User> => this.#usersEndpoint.update(user, user.id);
-
-  deleteUser = (id: number): Observable<void> => this.#usersEndpoint.delete(id);
+  getRoles = (): Observable<Role[]> => this.#rolesEndpoint.getAll();
 
   getAgencies = (): Observable<Agency[]> => this.#agenciesEndpoint.getAll();
 
