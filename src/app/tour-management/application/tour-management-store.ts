@@ -2,7 +2,7 @@ import {computed, inject, Service, Signal, signal, WritableSignal} from '@angula
 import {TourManagementApi} from '../infrastructure/tour-management-api';
 import {Tour} from '../domain/model/tour.entity';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {retry} from 'rxjs';
+import { Observable, retry} from 'rxjs';
 import {TourSchedule} from '../domain/model/tour-schedule.entity';
 
 @Service()
@@ -122,6 +122,25 @@ export class TourManagementStore {
         this.#loadingSignal.set(false)
       }
     })
+  }
+
+  changeTourStatus = (tourId: number, status: string): void => {
+    this.#loadingSignal.set(true);
+    this.#errorSignal.set(null);
+    this.tourManagementApi
+      .changeTourStatus(tourId, status)
+      .pipe(retry(2))
+      .subscribe({
+        next: (tour) => {
+          this.#toursSignal.update((tours) => tours.map((t) => (t.id === tour.id ? tour : t)));
+          this.#loadingSignal.set(false);
+          this.#errorSignal.set(null);
+        },
+        error: (err) => {
+          this.#errorSignal.set(this.#formatError(err, 'Failed to update tour'));
+          this.#loadingSignal.set(false);
+        }
+      })
   }
 
   updateTourSchedule = (tourSchedule: TourSchedule): void => {
