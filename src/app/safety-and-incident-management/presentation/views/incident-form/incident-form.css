@@ -55,6 +55,17 @@
   font-size: 17px;
 }
 
+.role-badge {
+  padding: 7px 11px;
+  border: 1px solid #d6e1d4;
+  border-radius: 999px;
+  color: #405b4b;
+  background: #edf3eb;
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
 .incident-form {
   padding: clamp(18px, 3vw, 30px);
   border: 1px solid var(--tm-border);

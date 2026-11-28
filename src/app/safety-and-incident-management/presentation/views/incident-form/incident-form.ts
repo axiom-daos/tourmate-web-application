@@ -11,6 +11,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { IncidentStore } from '../../../application/incident.store';
 import { Incident } from '../../../domain/model/aggregates/incident.entity';
 import { IncidentStatus } from '../../../domain/model/value-object/incident-status';
+import { SafetyRoleContext } from '../../../application/safety-role.context';
 
 /**
  * Creates and edits incident entities with live guided emergency protocols.
@@ -37,19 +38,23 @@ export class IncidentForm {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private store = inject(IncidentStore);
+  readonly roleContext = inject(SafetyRoleContext);
 
   public form = this.fb.group({
     activeTourId: new FormControl<number>(1, {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1)],
     }),
-    reportedByUserId: new FormControl<number>(1, {
-      nonNullable: true,
-      validators: [Validators.required, Validators.min(1)],
-    }),
+    reportedByUserId: new FormControl<number>(
+      this.roleContext.userId() ?? (this.roleContext.isStandardUser() ? 0 : 1),
+      {
+        nonNullable: true,
+        validators: [Validators.required, Validators.min(1)],
+      },
+    ),
     description: new FormControl<string>('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/)],
+      validators: [Validators.required, Validators.maxLength(1000), Validators.pattern(/\S/)],
     }),
     latitude: new FormControl<number>(0, {
       nonNullable: true,
@@ -71,10 +76,13 @@ export class IncidentForm {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    reporterRole: new FormControl<'TOURIST' | 'GUIDE'>('TOURIST', {
-      nonNullable: true,
-      validators: [Validators.required],
-    }),
+    reporterRole: new FormControl<'TOURIST' | 'GUIDE'>(
+      this.roleContext.isTourGuide() ? 'GUIDE' : 'TOURIST',
+      {
+        nonNullable: true,
+        validators: [Validators.required],
+      },
+    ),
   });
 
   public statuses: string[] = Object.values(IncidentStatus);
@@ -99,7 +107,11 @@ export class IncidentForm {
       if (this.isEdit && this.incidentId) {
         const id = this.incidentId;
         const incident = this.store.getIncidentById(id)();
-        if (incident) {
+        const canAccessIncident =
+          incident &&
+          (this.roleContext.capabilities().canViewAllRecords ||
+            incident.reportedByUserId === this.roleContext.userId());
+        if (incident && canAccessIncident) {
           this.form.patchValue({
             activeTourId: incident.activeTourId,
             reportedByUserId: incident.reportedByUserId,
@@ -113,9 +125,14 @@ export class IncidentForm {
           });
           this.currentSeverity = incident.severity ?? 'HIGH';
           this.updateProtocols(this.currentSeverity);
+        } else {
+          void this.router.navigate(['/safety-and-incident-management/incidents']);
         }
       } else {
         this.updateProtocols(this.currentSeverity);
+      }
+      if (!this.isEdit && !this.roleContext.capabilities().canCreateIncident) {
+        void this.router.navigate(['/safety-and-incident-management/incidents']);
       }
     });
   }
@@ -131,6 +148,13 @@ export class IncidentForm {
   public submit() {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      return;
+    }
+    if (
+      this.isEdit
+        ? !this.roleContext.capabilities().canEditIncident
+        : !this.roleContext.capabilities().canCreateIncident
+    ) {
       return;
     }
 

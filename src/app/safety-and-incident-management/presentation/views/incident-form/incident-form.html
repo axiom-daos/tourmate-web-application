@@ -8,6 +8,7 @@
     <span class="priority-chip">
       <mat-icon aria-hidden="true">warning</mat-icon>{{ 'incidents.priority_notice' | translate }}
     </span>
+    <span class="role-badge">{{ roleContext.capabilities().label }}</span>
   </header>
 
   <form [formGroup]="form" (ngSubmit)="submit()" class="incident-form">
@@ -25,7 +26,13 @@
 
       <mat-form-field appearance="outline">
         <mat-label>{{ 'incidents.reported_by' | translate }}</mat-label>
-        <input matInput type="number" formControlName="reportedByUserId" required>
+        <input
+          matInput
+          type="number"
+          formControlName="reportedByUserId"
+          [readonly]="!roleContext.capabilities().canViewAllRecords"
+          required
+        >
         @if (form.get('reportedByUserId')?.touched && form.get('reportedByUserId')?.hasError('required')) {
           <mat-error>{{ 'incidents.reported_by_required' | translate }}</mat-error>
         }
@@ -34,13 +41,15 @@
         }
       </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'incidents.reporter_role' | translate }}</mat-label>
-        <mat-select formControlName="reporterRole">
-          <mat-option value="TOURIST">{{ 'incidents.reporter_roles.TOURIST' | translate }}</mat-option>
-          <mat-option value="GUIDE">{{ 'incidents.reporter_roles.GUIDE' | translate }}</mat-option>
-        </mat-select>
-      </mat-form-field>
+      @if (roleContext.capabilities().canViewAllRecords) {
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'incidents.reporter_role' | translate }}</mat-label>
+          <mat-select formControlName="reporterRole">
+            <mat-option value="TOURIST">{{ 'incidents.reporter_roles.TOURIST' | translate }}</mat-option>
+            <mat-option value="GUIDE">{{ 'incidents.reporter_roles.GUIDE' | translate }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      }
 
       <mat-form-field appearance="outline">
         <mat-label>{{ 'incidents.status' | translate }}</mat-label>
@@ -87,6 +96,7 @@
           matInput
           formControlName="description"
           rows="4"
+          maxlength="1000"
           [placeholder]="'incidents.description_hint' | translate"
           required
         ></textarea>
