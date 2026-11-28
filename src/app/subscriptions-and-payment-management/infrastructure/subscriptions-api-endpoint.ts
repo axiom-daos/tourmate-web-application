@@ -2,9 +2,9 @@ import { BaseApiEndpoint } from '../../shared/infrastructure/base-api-endpoint';
 import { Subscription } from '../domain/model/subscription.entity';
 import { SubscriptionResource, SubscriptionsResponse } from './subscription-response';
 import { SubscriptionAssembler } from './subscription-assembler';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { Observable, catchError, map } from 'rxjs';
+import { Observable, catchError, map, throwError } from 'rxjs';
 
 /**
  * Endpoint client for Subscription CRUD operations.
@@ -36,6 +36,25 @@ export class SubscriptionsApiEndpoint extends BaseApiEndpoint<
     );
   }
 
+  cancel(subscriptionId: number, reason?: string): Observable<Subscription> {
+    const url = `${this.endpointUrl}/${subscriptionId}/cancel`;
+    const params = reason ? new HttpParams().set('reason', reason) : undefined;
+    return this.http.post<SubscriptionResource>(url, {}, { params }).pipe(
+      map((cancelled) => this.assembler.toEntityFromResource(cancelled)),
+      catchError(this.handleBackendError('Failed to cancel subscription')),
+    );
+  }
+
+  changePlan(subscriptionId: number, newPlanId: number): Observable<Subscription> {
+    const url = `${this.endpointUrl}/${subscriptionId}/plan-changes`;
+    return this.http
+      .post<SubscriptionResource>(url, { newPlanId: Number(newPlanId) })
+      .pipe(
+        map((updated) => this.assembler.toEntityFromResource(updated)),
+        catchError(this.handleBackendError('Failed to change subscription plan')),
+      );
+  }
+
   getByAgencyId(agencyId: number): Observable<Subscription[]> {
     const url = `${this.endpointUrl}?agencyId=${agencyId}`;
     return this.http.get<SubscriptionsResponse | SubscriptionResource[]>(url).pipe(
@@ -47,5 +66,18 @@ export class SubscriptionsApiEndpoint extends BaseApiEndpoint<
       }),
       catchError(this.handleError('Failed to fetch subscriptions by agency')),
     );
+  }
+
+  private handleBackendError(operation: string) {
+    return (error: HttpErrorResponse): Observable<never> => {
+      const detail =
+        typeof error.error === 'object' && error.error !== null
+          ? error.error.detail || error.error.message
+          : null;
+      if (detail) {
+        return throwError(() => new Error(`${operation}: ${detail}`));
+      }
+      return this.handleError(operation)(error);
+    };
   }
 }
