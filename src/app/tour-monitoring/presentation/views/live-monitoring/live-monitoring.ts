@@ -38,6 +38,7 @@ export class LiveMonitoring {
   });
 
   constructor() {
+    this.store.ensureLoaded();
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
       const idParam = params.get('id');
       const id = idParam === null ? null : Number(idParam);

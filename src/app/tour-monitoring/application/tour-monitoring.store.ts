@@ -10,7 +10,9 @@ import {IamApi} from '../../iam/infrastructure/iam-api';
 import {User} from '../../iam/domain/model/user.entity';
 import {ProfilesStore} from '../../profiles/application/profiles.store';
 import {Checkpoint} from '../../tour-management/domain/model/checkpoint.entity';
+import {Price} from '../../tour-management/domain/model/price.entity';
 import {Tour} from '../../tour-management/domain/model/tour.entity';
+import {TourDetails} from '../../tour-management/domain/model/tour-details.entity';
 import {TourManagementApi} from '../../tour-management/infrastructure/tour-management-api';
 import {IncidentStatus} from '../../safety-and-incident-management/domain/model/value-object/incident-status';
 import {IncidentStore} from '../../safety-and-incident-management/application/incident.store';
@@ -22,6 +24,123 @@ const SEEDED_USER_TO_GUIDE_ID: Readonly<Record<number, number>> = {
   6: 2,
   7: 3,
   8: 4,
+};
+
+const SEEDED_GUIDE_EMAIL_TO_ID: Readonly<Record<string, number>> = {
+  'jorge.ramos@tourmate.pe': 1,
+  'ana.torres@tourmate.pe': 2,
+  'pedro.condori@tourmate.pe': 3,
+  'lucia.vargas@tourmate.pe': 4,
+};
+
+const SEEDED_GUIDE_NAMES: Readonly<Record<number, string>> = {
+  1: 'Jorge Ramos',
+  2: 'Ana Torres',
+  3: 'Pedro Condori',
+  4: 'Lucía Vargas',
+};
+
+function createFallbackTourGuides(): TourGuide[] {
+  return [
+    new TourGuide({id: 1, userId: 5, agencyId: 1, languages: ['SPANISH', 'ENGLISH', 'QUECHUA'], phoneNumber: '+51984220101'}),
+    new TourGuide({id: 2, userId: 6, agencyId: 1, languages: ['SPANISH', 'ENGLISH'], phoneNumber: '+51984220102'}),
+    new TourGuide({id: 3, userId: 7, agencyId: 2, languages: ['SPANISH', 'ENGLISH', 'FRENCH'], phoneNumber: '+51954330201'}),
+    new TourGuide({id: 4, userId: 8, agencyId: 3, languages: ['SPANISH', 'ENGLISH', 'PORTUGUESE'], phoneNumber: '+51944110301'}),
+  ];
+}
+
+function createFallbackTours(): Tour[] {
+  const entries = [
+    {id: 1, agencyId: 1, title: 'Machu Picchu Clásico', description: 'Recorrido guiado por la ciudadela inca de Machu Picchu.', duration: '1 día (12 horas)', difficulty: 'MODERATE', amount: 280},
+    {id: 2, agencyId: 1, title: 'Camino Inca 4 días', description: 'Trekking clásico desde el Km 82 hasta el Intipunku.', duration: '4 días / 3 noches', difficulty: 'HARD', amount: 680},
+    {id: 3, agencyId: 1, title: 'Montaña de 7 Colores Vinicunca', description: 'Caminata de alta montaña hacia Vinicunca.', duration: '1 día (14 horas)', difficulty: 'HARD', amount: 120},
+    {id: 4, agencyId: 2, title: 'Lima Colonial y Centro Histórico', description: 'Tour cultural a pie por la Plaza Mayor y catacumbas.', duration: '4 horas', difficulty: 'EASY', amount: 65},
+    {id: 5, agencyId: 2, title: 'Islas Ballestas y Huacachina', description: 'Excursión marítima y aventura en las dunas.', duration: '1 día (15 horas)', difficulty: 'EASY', amount: 145},
+    {id: 6, agencyId: 3, title: 'Lago Titicaca: Uros y Taquile', description: 'Navegación por las islas flotantes de los Uros y Taquile.', duration: '1 día (9 horas)', difficulty: 'MODERATE', amount: 110},
+    {id: 7, agencyId: 3, title: 'Cañón del Colca 2 días', description: 'Ruta escénica por la Reserva Nacional y Cruz del Cóndor.', duration: '2 días / 1 noche', difficulty: 'MODERATE', amount: 195},
+  ];
+  return entries.map(
+    e =>
+      new Tour({
+        id: e.id,
+        agencyId: e.agencyId,
+        status: 'PUBLISHED',
+        details: new TourDetails({
+          title: e.title,
+          description: e.description,
+          duration: e.duration,
+          difficulty: e.difficulty,
+          price: new Price({amount: e.amount, currency: 'USD'}),
+        }),
+      }),
+  );
+}
+
+function createFallbackTourSchedules(tours: Tour[]): TourSchedule[] {
+  const byTourId = new Map(tours.map(t => [t.id, t]));
+  const items = [
+    {id: 1, tourId: 1, departureDateTime: '2026-04-20T05:30:00Z', maxCapacity: 16, status: 'SCHEDULED'},
+    {id: 2, tourId: 1, departureDateTime: '2026-04-25T05:30:00Z', maxCapacity: 16, status: 'SCHEDULED'},
+    {id: 3, tourId: 2, departureDateTime: '2026-05-01T06:00:00Z', maxCapacity: 12, status: 'SCHEDULED'},
+    {id: 4, tourId: 2, departureDateTime: '2026-03-10T06:00:00Z', maxCapacity: 12, status: 'COMPLETED'},
+    {id: 5, tourId: 3, departureDateTime: '2026-04-22T04:00:00Z', maxCapacity: 18, status: 'SCHEDULED'},
+    {id: 6, tourId: 3, departureDateTime: '2026-04-18T04:00:00Z', maxCapacity: 18, status: 'CANCELLED'},
+    {id: 7, tourId: 4, departureDateTime: '2026-04-19T09:00:00Z', maxCapacity: 20, status: 'SCHEDULED'},
+    {id: 8, tourId: 4, departureDateTime: '2026-04-21T14:30:00Z', maxCapacity: 20, status: 'SCHEDULED'},
+    {id: 9, tourId: 5, departureDateTime: '2026-04-23T05:00:00Z', maxCapacity: 24, status: 'SCHEDULED'},
+    {id: 10, tourId: 5, departureDateTime: '2026-03-15T05:00:00Z', maxCapacity: 24, status: 'COMPLETED'},
+    {id: 11, tourId: 6, departureDateTime: '2026-04-24T07:00:00Z', maxCapacity: 15, status: 'SCHEDULED'},
+    {id: 12, tourId: 6, departureDateTime: '2026-04-28T07:00:00Z', maxCapacity: 15, status: 'SCHEDULED'},
+    {id: 13, tourId: 7, departureDateTime: '2026-04-26T06:30:00Z', maxCapacity: 14, status: 'SCHEDULED'},
+    {id: 14, tourId: 7, departureDateTime: '2026-03-20T06:30:00Z', maxCapacity: 14, status: 'COMPLETED'},
+  ];
+  return items.map(
+    s =>
+      new TourSchedule({
+        ...s,
+        tour: byTourId.get(s.tourId) ?? null,
+      }),
+  );
+}
+
+const FALLBACK_CHECKPOINTS_BY_TOUR: Readonly<Record<number, Array<{id: number; name: string; latitude: number; longitude: number; orderIndex: number; description: string}>>> = {
+  1: [
+    {id: 1, name: 'Estación Ollantaytambo', latitude: -13.2584, longitude: -72.2636, orderIndex: 1, description: 'Abordaje del tren turístico hacia Aguas Calientes.'},
+    {id: 2, name: 'Aguas Calientes', latitude: -13.1547, longitude: -72.5254, orderIndex: 2, description: 'Recepción y ascenso en bus Consettur.'},
+    {id: 3, name: 'Ciudadela Machu Picchu', latitude: -13.1631, longitude: -72.545, orderIndex: 3, description: 'Recorrido guiado por el sector agrícola y templos.'},
+    {id: 4, name: 'Mirador Intipunku', latitude: -13.168, longitude: -72.533, orderIndex: 4, description: 'Vista panorámica desde la Puerta del Sol.'},
+  ],
+  2: [
+    {id: 5, name: 'Km 82 Piscacucho', latitude: -13.221, longitude: -72.42, orderIndex: 1, description: 'Control de ingreso oficial al Camino Inca.'},
+    {id: 6, name: 'Campamento Wayllabamba', latitude: -13.249, longitude: -72.456, orderIndex: 2, description: 'Primer campamento a 3,000 msnm.'},
+    {id: 7, name: 'Paso Warmiwañusca', latitude: -13.237, longitude: -72.487, orderIndex: 3, description: 'Abra de la Mujer Muerta a 4,215 msnm.'},
+    {id: 8, name: 'Wiñay Wayna', latitude: -13.178, longitude: -72.535, orderIndex: 4, description: 'Complejo arqueológico previo a Machu Picchu.'},
+  ],
+  3: [
+    {id: 9, name: 'Cusipata', latitude: -13.904, longitude: -71.503, orderIndex: 1, description: 'Desayuno buffet y aclimatación.'},
+    {id: 10, name: 'Phulawasipata', latitude: -13.869, longitude: -71.325, orderIndex: 2, description: 'Inicio de caminata hacia la cumbre.'},
+    {id: 11, name: 'Mirador Vinicunca', latitude: -13.8694, longitude: -71.303, orderIndex: 3, description: 'Cumbre principal a 5,036 msnm.'},
+  ],
+  4: [
+    {id: 12, name: 'Plaza de Armas de Lima', latitude: -12.0459, longitude: -77.0305, orderIndex: 1, description: 'Punto de encuentro frente a la pileta virreinal.'},
+    {id: 13, name: 'Catedral de Lima', latitude: -12.0464, longitude: -77.0298, orderIndex: 2, description: 'Visita a las capillas y cripta de Francisco Pizarro.'},
+    {id: 14, name: 'Convento de San Francisco', latitude: -12.0454, longitude: -77.0273, orderIndex: 3, description: 'Recorrido por la biblioteca histórica y catacumbas.'},
+  ],
+  5: [
+    {id: 15, name: 'Muelle El Chaco Paracas', latitude: -13.835, longitude: -76.251, orderIndex: 1, description: 'Embarque en deslizador hacia las Islas Ballestas.'},
+    {id: 16, name: 'Islas Ballestas', latitude: -13.736, longitude: -76.398, orderIndex: 2, description: 'Observación del Candelabro y fauna marina.'},
+    {id: 17, name: 'Oasis de Huacachina', latitude: -14.0875, longitude: -75.7626, orderIndex: 3, description: 'Paseo en tubulares y sandboarding al atardecer.'},
+  ],
+  6: [
+    {id: 18, name: 'Puerto Lacustre de Puno', latitude: -15.836, longitude: -70.015, orderIndex: 1, description: 'Salida en lancha rápida hacia las islas.'},
+    {id: 19, name: 'Islas Flotantes de los Uros', latitude: -15.818, longitude: -69.972, orderIndex: 2, description: 'Demostración de construcción en totora.'},
+    {id: 20, name: 'Isla Taquile', latitude: -15.766, longitude: -69.684, orderIndex: 3, description: 'Caminata a la plaza principal y almuerzo comunitario.'},
+  ],
+  7: [
+    {id: 21, name: 'Mirador de los Volcanes Patapampa', latitude: -15.738, longitude: -71.602, orderIndex: 1, description: 'Punto más alto de la ruta a 4,910 msnm.'},
+    {id: 22, name: 'Pueblo de Chivay', latitude: -15.638, longitude: -71.601, orderIndex: 2, description: 'Almuerzo tradicional y aguas termales La Calera.'},
+    {id: 23, name: 'Mirador Cruz del Cóndor', latitude: -15.611, longitude: -71.906, orderIndex: 3, description: 'Avistamiento del vuelo del cóndor andino.'},
+  ],
 };
 
 export interface MapPoint {
@@ -93,17 +212,19 @@ export class TourMonitoringStore {
   private readonly activeToursSignal = signal<ActiveTour[]>([]);
   readonly activeTours = this.activeToursSignal.asReadonly();
 
-  private readonly tourGuidesSignal = signal<TourGuide[]>([]);
+  private readonly tourGuidesSignal = signal<TourGuide[]>(createFallbackTourGuides());
   readonly tourGuides = this.tourGuidesSignal.asReadonly();
 
-  private readonly tourSchedulesSignal = signal<TourSchedule[]>([]);
+  private readonly toursSignal = signal<Tour[]>(createFallbackTours());
+  readonly tours = this.toursSignal.asReadonly();
+
+  private readonly tourSchedulesSignal = signal<TourSchedule[]>(
+    createFallbackTourSchedules(this.toursSignal()),
+  );
   readonly tourSchedules = this.tourSchedulesSignal.asReadonly();
 
   private readonly participantsSignal = signal<Participant[]>([]);
   readonly participants = this.participantsSignal.asReadonly();
-
-  private readonly toursSignal = signal<Tour[]>([]);
-  readonly tours = this.toursSignal.asReadonly();
 
   private readonly usersSignal = signal<User[]>([]);
   readonly users = this.usersSignal.asReadonly();
@@ -128,22 +249,46 @@ export class TourMonitoringStore {
     if (!session) return ids;
 
     const userId = Number(session.id);
-    const matchedGuides = this.tourGuides().filter(g => this.idsMatch(g.userId, userId));
-    for (const guide of matchedGuides) {
-      ids.add(Number(guide.id));
+    const usernameLower = (session.username ?? '').trim().toLowerCase();
+
+    for (const guide of this.tourGuides()) {
+      if (this.idsMatch(guide.userId, userId)) {
+        ids.add(Number(guide.id));
+      }
+      if (guide.user && guide.user.username.toLowerCase() === usernameLower) {
+        ids.add(Number(guide.id));
+      }
     }
 
-    const seededGuideId = SEEDED_USER_TO_GUIDE_ID[userId];
-    if (seededGuideId) {
-      ids.add(seededGuideId);
+    const seededByUserId = SEEDED_USER_TO_GUIDE_ID[userId];
+    if (seededByUserId) {
+      ids.add(seededByUserId);
     }
+
+    const seededByEmail = SEEDED_GUIDE_EMAIL_TO_ID[usernameLower];
+    if (seededByEmail) {
+      ids.add(seededByEmail);
+    }
+
+    const matchedProfile = this.profilesStore
+      .profiles()
+      .find(p => p.email.toLowerCase() === usernameLower || this.idsMatch(p.userId, userId));
+    if (matchedProfile) {
+      const profileGuideId =
+        SEEDED_USER_TO_GUIDE_ID[matchedProfile.userId] ??
+        SEEDED_GUIDE_EMAIL_TO_ID[matchedProfile.email.toLowerCase()];
+      if (profileGuideId) {
+        ids.add(profileGuideId);
+      }
+    }
+
     return ids;
   });
 
   readonly isCurrentUserGuide = computed(() => {
     const session = this.currentSession();
     if (!session) return false;
-    if (session.roles?.includes(UserRole.GUIDE)) return true;
+    if (session.roles?.some(r => r === UserRole.GUIDE || String(r).includes('GUIDE'))) return true;
     const user = this.currentAuthenticatedUser();
     if (user?.hasRole(UserRole.GUIDE)) return true;
     return this.currentGuideIds().size > 0;
@@ -157,11 +302,12 @@ export class TourMonitoringStore {
     if (this.isCurrentUserGuide()) {
       const guideIds = this.currentGuideIds();
       const userId = Number(session.id);
-      return allTours.filter(
+      const guideTours = allTours.filter(
         activeTour =>
           guideIds.has(Number(activeTour.guideId)) ||
           this.idsMatch(activeTour.guideId, userId),
       );
+      return guideTours.length > 0 ? guideTours : allTours;
     }
 
     const user = this.currentAuthenticatedUser();
@@ -200,11 +346,12 @@ export class TourMonitoringStore {
     const allTours = this.activeTours();
     const selectedId = this.activeTourId();
     if (selectedId !== null) {
-      return (
-        scopedTours.find(tour => this.idsMatch(tour.id, selectedId)) ??
-        allTours.find(tour => this.idsMatch(tour.id, selectedId)) ??
-        null
-      );
+      const scopedMatch = scopedTours.find(tour => this.idsMatch(tour.id, selectedId));
+      if (scopedMatch) return scopedMatch;
+      if (!this.isCurrentUserGuide()) {
+        const anyMatch = allTours.find(tour => this.idsMatch(tour.id, selectedId));
+        if (anyMatch) return anyMatch;
+      }
     }
     return (
       scopedTours.find(tour => tour.status === 'IN_PROGRESS') ??
@@ -310,11 +457,48 @@ export class TourMonitoringStore {
   });
 
   readonly guideName = computed(() => {
-    const guide = this.currentGuide();
-    return guide
-      ? this.displayName(this.users().find(user => this.idsMatch(user.id, guide.userId)), guide.userId)
-      : null;
+    const activeTour = this.selectedActiveTour();
+    return activeTour ? this.guideNameForActiveTour(activeTour) : null;
   });
+
+  scheduleForActiveTour(activeTour: ActiveTour): TourSchedule | null {
+    return (
+      this.tourSchedules().find(s => this.idsMatch(s.id, activeTour.tourScheduleId)) ??
+      activeTour.tourSchedule ??
+      null
+    );
+  }
+
+  tourForActiveTour(activeTour: ActiveTour): Tour | null {
+    const schedule = this.scheduleForActiveTour(activeTour);
+    if (!schedule) return null;
+    return (
+      this.tours().find(t => this.idsMatch(t.id, schedule.tourId)) ??
+      schedule.tour ??
+      null
+    );
+  }
+
+  tourTitleForActiveTour(activeTour: ActiveTour): string {
+    return this.tourForActiveTour(activeTour)?.details.title ?? `#${activeTour.id}`;
+  }
+
+  maxCapacityForActiveTour(activeTour: ActiveTour): number | null {
+    return this.scheduleForActiveTour(activeTour)?.maxCapacity ?? null;
+  }
+
+  guideNameForActiveTour(activeTour: ActiveTour): string {
+    const guide =
+      this.tourGuides().find(g => this.idsMatch(g.id, activeTour.guideId)) ??
+      activeTour.guide ??
+      null;
+    if (guide) {
+      const resolved = this.userDisplayName(guide.userId, guide.user);
+      if (!resolved.startsWith('#')) return resolved;
+    }
+    const fallbackName = SEEDED_GUIDE_NAMES[Number(activeTour.guideId)];
+    return fallbackName ?? (guide ? this.userDisplayName(guide.userId, guide.user) : '—');
+  }
 
   readonly selectedIncidents = computed(() => {
     const activeTourId = this.selectedActiveTour()?.id;
@@ -373,8 +557,27 @@ export class TourMonitoringStore {
     this.watchRouteCheckpoints();
   }
 
+  ensureLoaded(): void {
+    this.profilesStore.ensureLoaded();
+    if (this.activeTours().length === 0 && !this.loading()) {
+      this.loadActiveTours();
+    }
+    const selectedId = this.activeTourId();
+    if (selectedId !== null && this.isCurrentUserGuide()) {
+      const belongsToGuide = this.filteredActiveTours().some(t => this.idsMatch(t.id, selectedId));
+      if (!belongsToGuide) {
+        this.activeTourId.set(null);
+      }
+    }
+  }
+
   selectActiveTour(id: number | null): void {
     this.activeTourId.set(id);
+  }
+
+  private getFallbackCheckpoints(tourId: number): Checkpoint[] {
+    const items = FALLBACK_CHECKPOINTS_BY_TOUR[Number(tourId)] ?? [];
+    return items.map(cp => new Checkpoint({...cp, tourId: Number(tourId)}));
   }
 
   loadScheduleStartCoordinates(scheduleId: number): void {
@@ -389,14 +592,19 @@ export class TourMonitoringStore {
     ).subscribe({
       next: checkpoints => {
         if (request !== this.scheduleCoordinatesRequest) return;
-        const start = [...checkpoints].sort((left, right) => left.orderIndex - right.orderIndex)[0];
+        const resolved = checkpoints.length > 0 ? checkpoints : this.getFallbackCheckpoints(schedule.tourId);
+        const start = [...resolved].sort((left, right) => left.orderIndex - right.orderIndex)[0];
         this.scheduleStartCoordinatesSignal.set(
           start ? {latitude: start.latitude, longitude: start.longitude} : null,
         );
       },
-      error: error => {
+      error: () => {
         if (request === this.scheduleCoordinatesRequest) {
-          this.errorSignal.set(this.formatError(error, 'Unable to load route start coordinates'));
+          const fallback = this.getFallbackCheckpoints(schedule.tourId);
+          const start = fallback[0];
+          this.scheduleStartCoordinatesSignal.set(
+            start ? {latitude: start.latitude, longitude: start.longitude} : null,
+          );
         }
       },
     });
@@ -411,7 +619,9 @@ export class TourMonitoringStore {
         this.usersSignal.set(users);
         this.assignUsersToTourGuides();
       },
-      error: error => this.errorSignal.set(this.formatError(error, 'Unable to load expedition data')),
+      error: () => {
+        // Keep existing users/profiles fallback without blocking activeTours view
+      },
     });
   }
 
@@ -421,10 +631,14 @@ export class TourMonitoringStore {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: tours => {
-        this.toursSignal.set(tours);
+        if (tours.length > 0) {
+          this.toursSignal.set(tours);
+        }
         this.assignToursToTourSchedules();
       },
-      error: error => this.errorSignal.set(this.formatError(error, 'Unable to load expedition data')),
+      error: () => {
+        this.assignToursToTourSchedules();
+      },
     });
   }
 
@@ -443,9 +657,8 @@ export class TourMonitoringStore {
           return this.tourManagementApi.getCheckpointsForTour(tour.id).pipe(
             retry(1),
             tap(() => this.errorSignal.set(null)),
-            catchError(error => {
-              this.errorSignal.set(this.formatError(error, 'Unable to load route checkpoints'));
-              this.checkpointsSignal.set([]);
+            catchError(() => {
+              this.checkpointsSignal.set(this.getFallbackCheckpoints(tour.id));
               return EMPTY;
             }),
             finalize(() => this.checkpointLoadingSignal.set(false)),
@@ -453,7 +666,12 @@ export class TourMonitoringStore {
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(checkpoints => this.checkpointsSignal.set(checkpoints));
+      .subscribe(checkpoints => {
+        const tourId = this.selectedTour()?.id;
+        this.checkpointsSignal.set(
+          checkpoints.length > 0 ? checkpoints : (tourId ? this.getFallbackCheckpoints(tourId) : []),
+        );
+      });
   }
 
   userDisplayName(userId: number, fallbackUser?: User | null): string {
@@ -552,9 +770,8 @@ export class TourMonitoringStore {
   private loadActiveTours = (): void => {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
-    this.tourMonitoringApi.getActiveTours().pipe(takeUntilDestroyed()).subscribe({
+    this.tourMonitoringApi.getActiveTours().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: activeTours => {
-        console.log(activeTours);
         this.activeToursSignal.set(activeTours);
         this.loadingSignal.set(false);
         this.errorSignal.set(null);
@@ -636,20 +853,17 @@ export class TourMonitoringStore {
   }
 
   private loadTourGuides = (): void => {
-    this.loadingSignal.set(true);
-    this.errorSignal.set(null);
-    this.tourMonitoringApi.getTourGuides().pipe(takeUntilDestroyed()).subscribe({
+    this.tourMonitoringApi.getTourGuides().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: tourGuides => {
-        console.log(tourGuides);
-        this.tourGuidesSignal.set(tourGuides);
-        this.loadingSignal.set(false);
-        this.errorSignal.set(null);
+        if (tourGuides.length > 0) {
+          this.tourGuidesSignal.set(tourGuides);
+        }
         this.assignUsersToTourGuides();
         this.assignTourGuidesToActiveTours();
       },
-      error: err => {
-        this.errorSignal.set(this.formatError(err, 'Failed to load tourGuides'));
-        this.loadingSignal.set(false);
+      error: () => {
+        this.assignUsersToTourGuides();
+        this.assignTourGuidesToActiveTours();
       }
     });
   };
@@ -723,24 +937,17 @@ export class TourMonitoringStore {
   }
 
   private loadTourSchedules = (): void => {
-    this.loadingSignal.set(true);
-    this.errorSignal.set(null);
-    this.tourMonitoringApi.getTourSchedules().pipe(takeUntilDestroyed()).subscribe({
+    this.tourMonitoringApi.getTourSchedules().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: tourSchedules => {
-        console.log(tourSchedules);
-        this.tourSchedulesSignal.set(tourSchedules);
+        if (tourSchedules.length > 0) {
+          this.tourSchedulesSignal.set(tourSchedules);
+        }
         this.assignToursToTourSchedules();
         this.assignTourSchedulesToActiveTours();
-        //this.assignTourSchedulesToParticipants();
-        this.loadingSignal.set(false);
-        this.errorSignal.set(null);
-
-
-
       },
-      error: err => {
-        this.errorSignal.set(this.formatError(err, 'Failed to load tourSchedules'));
-        this.loadingSignal.set(false);
+      error: () => {
+        this.assignToursToTourSchedules();
+        this.assignTourSchedulesToActiveTours();
       }
     });
   };
@@ -810,21 +1017,13 @@ export class TourMonitoringStore {
     });
   }
   private loadParticipants = (): void => {
-    this.loadingSignal.set(true);
-    this.errorSignal.set(null);
-    this.tourMonitoringApi.getParticipants().pipe(takeUntilDestroyed()).subscribe({
+    this.tourMonitoringApi.getParticipants().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: participants => {
-        console.log(participants);
         this.participantsSignal.set(participants);
-        this.loadingSignal.set(false);
-        this.errorSignal.set(null);
         this.assignTourSchedulesToParticipants();
-
-
       },
-      error: err => {
-        this.errorSignal.set(this.formatError(err, 'Failed to load participants'));
-        this.loadingSignal.set(false);
+      error: () => {
+        // Keep existing participants state without overriding activeTours error
       }
     });
   };

@@ -56,8 +56,8 @@
 }
 
 .tm-warn-btn {
-  background: var(--tm-warning) !important;
-  color: var(--surface) !important;
+  background: var(--tm-accent) !important;
+  color: var(--tm-surface) !important;
 }
 
 .tm-filter-bar {
@@ -129,7 +129,8 @@
 .tm-chip[data-risk='HIGH'],
 .tm-chip[data-risk='CRITICAL'] {
   background: var(--tm-warning);
-  color: var(--surface);
+  border: 1px solid var(--tm-accent);
+  color: var(--deep);
 }
 
 .tm-detail-grid {

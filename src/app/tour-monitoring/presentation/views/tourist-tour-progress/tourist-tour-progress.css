@@ -52,8 +52,8 @@
 .tm-sos-btn {
   min-height: 48px;
   min-width: 140px;
-  background: var(--tm-warning) !important;
-  color: var(--surface) !important;
+  background: var(--tm-accent) !important;
+  color: var(--tm-surface) !important;
   font-weight: 700;
 }
 

@@ -75,35 +75,69 @@ export class GuideCurrentTour implements OnInit {
 
   protected readonly liveExecution = signal<TourExecutionLiveView | null>(null);
   protected readonly participantsStatus = signal<ParticipantsStatusView | null>(null);
+  protected readonly manualTourSelection = signal(false);
 
   protected readonly assignedExpeditions = computed(
-    () => this.monitoringStore?.activeExpeditionOptions() ?? [],
+    () => this.monitoringStore?.activeExpeditionOptions?.() ?? [],
   );
 
-  protected readonly effectiveExecution = computed<TourExecutionLiveView | null>(() => {
-    const backendLive = this.liveExecution();
-    if (backendLive) return backendLive;
-
+  protected readonly currentTourTitle = computed(() => {
     const store = this.monitoringStore;
-    const activeTour = store?.selectedActiveTour();
-    if (!store || !activeTour) return null;
+    const activeTour = store?.selectedActiveTour?.();
+    if (store && activeTour && store.tourTitleForActiveTour) {
+      return store.tourTitleForActiveTour(activeTour);
+    }
+    const exec = this.effectiveExecution();
+    if (exec && store?.tours) {
+      const tour = store.tours().find((t) => Number(t.id) === Number(exec.tourId));
+      if (tour) return tour.details.title;
+    }
+    return null;
+  });
 
-    const schedule = store.selectedSchedule();
-    const checkpoints: CheckpointView[] = store.routeCheckpoints().map((cp, index) => ({
+  protected readonly effectiveExecution = computed<TourExecutionLiveView | null>(() => {
+    const store = this.monitoringStore;
+    const activeTour = store?.selectedActiveTour?.();
+    const backendLive = this.liveExecution();
+
+    const schedule = store?.selectedSchedule?.();
+    const storeCheckpoints: CheckpointView[] = (store?.routeCheckpoints?.() ?? []).map((cp, index) => ({
       id: cp.id,
       name: cp.name,
       sequenceOrder: cp.orderIndex || index + 1,
       latitude: cp.latitude,
       longitude: cp.longitude,
-      expectedArrival: schedule?.departureDateTime || activeTour.startedAt || new Date().toISOString(),
-      latestAllowedArrival: schedule?.departureDateTime || activeTour.startedAt || new Date().toISOString(),
+      expectedArrival: schedule?.departureDateTime || activeTour?.startedAt || new Date().toISOString(),
+      latestAllowedArrival: schedule?.departureDateTime || activeTour?.startedAt || new Date().toISOString(),
       reached: false,
       reachedAt: null,
       delayMinutes: 0,
       delayedBeyondTolerance: false,
     }));
 
-    const participants = store.participantsForTour();
+    const storeParticipants = store?.participantsForTour?.() ?? [];
+
+    if (backendLive && (!this.manualTourSelection() || !activeTour || Number(backendLive.id) === Number(activeTour.id))) {
+      const mergedCheckpoints =
+        backendLive.checkpoints.length > 0 ? backendLive.checkpoints : storeCheckpoints;
+      const mergedNextCheckpoint =
+        backendLive.nextCheckpoint ?? mergedCheckpoints.find((cp) => !cp.reached) ?? null;
+      const mergedTotalParticipants =
+        backendLive.totalParticipants > 0 ? backendLive.totalParticipants : storeParticipants.length;
+      const mergedCheckedIn =
+        backendLive.totalParticipants > 0 ? backendLive.checkedInCount : storeParticipants.length;
+
+      return {
+        ...backendLive,
+        checkpoints: mergedCheckpoints,
+        nextCheckpoint: mergedNextCheckpoint,
+        totalParticipants: mergedTotalParticipants,
+        checkedInCount: mergedCheckedIn,
+      };
+    }
+
+    if (!store || !activeTour) return backendLive;
+
     const status = activeTour.status === 'FINISHED' ? 'COMPLETED' : 'IN_PROGRESS';
 
     return {
@@ -120,10 +154,10 @@ export class GuideCurrentTour implements OnInit {
       pausedAt: null,
       pauseReason: null,
       currentDelayMinutes: 0,
-      checkedInCount: participants.length,
-      totalParticipants: participants.length,
-      nextCheckpoint: checkpoints[0] ?? null,
-      checkpoints,
+      checkedInCount: storeParticipants.length,
+      totalParticipants: storeParticipants.length,
+      nextCheckpoint: storeCheckpoints[0] ?? null,
+      checkpoints: storeCheckpoints,
       incidents: [],
       activeAlerts: [],
     };
@@ -131,13 +165,15 @@ export class GuideCurrentTour implements OnInit {
 
   protected readonly effectiveParticipants = computed<ParticipantsStatusView | null>(() => {
     const backendPs = this.participantsStatus();
-    if (backendPs) return backendPs;
+    if (backendPs && backendPs.participants.length > 0 && !this.manualTourSelection()) {
+      return backendPs;
+    }
 
     const store = this.monitoringStore;
-    const activeTour = store?.selectedActiveTour();
-    if (!store || !activeTour) return null;
+    const activeTour = store?.selectedActiveTour?.();
+    if (!store || !activeTour) return backendPs;
 
-    const items = store.participantsForTour().map((p) => ({
+    const items = (store.participantsForTour?.() ?? []).map((p) => ({
       participantId: p.id,
       touristId: p.userId,
       bookingId: p.tourScheduleId,
@@ -196,13 +232,13 @@ export class GuideCurrentTour implements OnInit {
   });
 
   ngOnInit(): void {
+    this.monitoringStore?.ensureLoaded?.();
     this.startPolling();
   }
 
   protected selectAssignedTour(activeTourId: number): void {
-    this.monitoringStore?.selectActiveTour(Number(activeTourId));
-    this.liveExecution.set(null);
-    this.participantsStatus.set(null);
+    this.manualTourSelection.set(true);
+    this.monitoringStore?.selectActiveTour?.(Number(activeTourId));
   }
 
   protected retryLoad(): void {

@@ -24,15 +24,16 @@
     </nav>
   </header>
 
-  @if (assignedExpeditions().length > 1) {
+  @if (assignedExpeditions().length > 0) {
     <div class="tm-status-strip">
-      <strong>{{ 'profiles.tours.title' | translate }}:</strong>
+      <strong>{{ 'profiles.tours.title' | translate }} ({{ assignedExpeditions().length }}):</strong>
       <div class="tm-badge-group">
         @for (item of assignedExpeditions(); track item.activeTour.id) {
           <button
             mat-stroked-button
             type="button"
             class="tm-touch-btn"
+            [class.tm-primary-btn]="effectiveExecution()?.id === item.activeTour.id"
             (click)="selectAssignedTour(item.activeTour.id)"
           >
             #{{ item.activeTour.id }} · {{ item.title }}
@@ -80,6 +81,12 @@
     @if (effectiveExecution(); as exec) {
       <div class="tm-status-strip" aria-live="polite">
         <div class="tm-badge-group">
+          @if (currentTourTitle(); as tourTitle) {
+            <span class="tm-chip">
+              <mat-icon aria-hidden="true">tour</mat-icon>
+              <strong>#{{ exec.id }} · {{ tourTitle }}</strong>
+            </span>
+          }
           <span class="tm-chip" [attr.data-status]="exec.status">
             <mat-icon aria-hidden="true">
               {{ exec.status === 'IN_PROGRESS' ? 'play_circle' : exec.status === 'PAUSED' ? 'pause_circle' : 'schedule' }}
@@ -93,6 +100,15 @@
             </mat-icon>
             <strong>{{ ('tourExecution.risk.' + exec.riskLevel) | translate }}</strong>
           </span>
+
+          <a
+            mat-stroked-button
+            [routerLink]="['/monitoring/live', exec.id]"
+            class="tm-touch-btn"
+          >
+            <mat-icon aria-hidden="true">cast_connected</mat-icon>
+            {{ 'activeTours.view' | translate }}
+          </a>
         </div>
 
         <button

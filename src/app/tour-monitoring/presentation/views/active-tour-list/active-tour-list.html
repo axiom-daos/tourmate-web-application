@@ -9,14 +9,14 @@
       <p class="subtitle">{{ 'activeTours.list-description' | translate }}</p>
     </div>
 
-    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
-      <a mat-stroked-button routerLink="/monitoring/guide">
+    <div class="header-actions">
+      <a mat-stroked-button class="action-btn" routerLink="/monitoring/guide">
         <mat-icon aria-hidden="true">compass_calibration</mat-icon>
-        {{ 'tourExecution.nav.guide_view' | translate }}
+        <span>{{ 'tourExecution.nav.guide_view' | translate }}</span>
       </a>
       <button mat-flat-button class="btn-glow-primary" type="button" (click)="navigateToNew()">
         <mat-icon aria-hidden="true">add</mat-icon>
-        {{ 'activeTours.new' | translate }}
+        <span>{{ 'activeTours.new' | translate }}</span>
       </button>
     </div>
   </header>
@@ -74,7 +74,7 @@
               <div class="card-heading">
                 <span class="tour-id-badge">#{{ activeTour.id }}</span>
                 <mat-card-title>
-                  {{ activeTour.tourSchedule?.tour?.details?.title || '—' }}
+                  {{ tourTitle(activeTour) }}
                 </mat-card-title>
               </div>
               <span class="status-pill" [class.status-finished]="activeTour.status === 'FINISHED'">
@@ -97,7 +97,7 @@
               <div class="card-detail">
                 <mat-icon aria-hidden="true">people_alt</mat-icon>
                 <span>{{ 'activeTours.tourScheduleIdMaxCapacity' | translate }}</span>
-                <strong>{{ activeTour.tourSchedule?.maxCapacity ?? '—' }}</strong>
+                <strong>{{ maxCapacity(activeTour) }}</strong>
               </div>
             </mat-card-content>
 

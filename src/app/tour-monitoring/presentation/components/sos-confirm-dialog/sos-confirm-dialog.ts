@@ -103,8 +103,8 @@ export interface SosConfirmDialogResult {
         width: 44px;
         height: 44px;
         border-radius: 50%;
-        background: var(--tm-warning);
-        color: var(--surface);
+        background: var(--tm-accent);
+        color: var(--tm-surface);
       }
       .sos-dialog__warning {
         margin: 0 0 1rem;
@@ -123,8 +123,8 @@ export interface SosConfirmDialogResult {
         min-width: 44px;
       }
       .sos-dialog__btn--confirm {
-        background: var(--tm-warning) !important;
-        color: var(--surface) !important;
+        background: var(--tm-accent) !important;
+        color: var(--tm-surface) !important;
         font-weight: 700;
       }
     `,

@@ -85,14 +85,15 @@
 .tm-chip[data-risk='HIGH'],
 .tm-chip[data-risk='CRITICAL'] {
   background: var(--tm-warning);
-  color: var(--surface);
+  border: 1px solid var(--tm-accent);
+  color: var(--deep);
 }
 
 .tm-sos-btn {
   min-height: 48px;
   min-width: 140px;
-  background: var(--tm-warning) !important;
-  color: var(--surface) !important;
+  background: var(--tm-accent) !important;
+  color: var(--tm-surface) !important;
   font-weight: 700;
   letter-spacing: 0.03em;
 }

@@ -39,6 +39,10 @@ export class ActiveTourList {
   protected readonly sortBy = signal<'id' | 'title' | 'capacity'>('id');
   protected readonly sortDirection = signal<'asc' | 'desc'>('asc');
 
+  constructor() {
+    this.store.ensureLoaded();
+  }
+
   protected readonly sortedTours = computed(() => {
     const tours = [...this.store.filteredActiveTours()];
     const sortBy = this.sortBy();
@@ -47,11 +51,11 @@ export class ActiveTourList {
     return tours.sort((left, right) => {
       let comparison = 0;
       if (sortBy === 'title') {
-        const leftTitle = left.tourSchedule?.tour?.details.title ?? '';
-        const rightTitle = right.tourSchedule?.tour?.details.title ?? '';
+        const leftTitle = this.tourTitle(left);
+        const rightTitle = this.tourTitle(right);
         comparison = leftTitle.localeCompare(rightTitle);
       } else if (sortBy === 'capacity') {
-        comparison = (left.tourSchedule?.maxCapacity ?? 0) - (right.tourSchedule?.maxCapacity ?? 0);
+        comparison = (this.store.maxCapacityForActiveTour(left) ?? 0) - (this.store.maxCapacityForActiveTour(right) ?? 0);
       } else {
         comparison = left.id - right.id;
       }
@@ -114,10 +118,16 @@ export class ActiveTourList {
     this.pageSize.set(event.pageSize);
   }
 
+  protected tourTitle(activeTour: ActiveTour): string {
+    return this.store.tourTitleForActiveTour(activeTour);
+  }
+
+  protected maxCapacity(activeTour: ActiveTour): number | string {
+    return this.store.maxCapacityForActiveTour(activeTour) ?? '—';
+  }
+
   protected guideName(activeTour: ActiveTour): string {
-    return activeTour.guide
-      ? this.store.userDisplayName(activeTour.guide.userId, activeTour.guide.user)
-      : '—';
+    return this.store.guideNameForActiveTour(activeTour);
   }
 
   protected guideInitial(activeTour: ActiveTour): string {
