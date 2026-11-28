@@ -531,6 +531,7 @@
     },
     "resolution_note_prompt": "Enter a resolution note (at least 5 characters):",
     "resolution_note_required": "Enter a resolution note with at least 5 characters.",
+    "access_denied": "Your current role does not have permission to perform this action.",
     "sync_pending": "Sync pending ({{count}})",
     "syncing": "Syncing ({{count}})...",
     "pending_offline": "{{count}} report(s) saved locally while offline. They will sync automatically, or you can use the button above.",
@@ -626,6 +627,7 @@
       "expedition_id": "Expedition",
       "tourist_id": "Participant",
       "data_load_error": "Safety monitoring data could not be loaded. Please try again.",
+      "summary_load_error": "The expedition monitoring summary could not be loaded.",
       "invalid_location": "Enter valid expedition and tourist IDs, coordinates, and timestamp.",
       "location_save_error": "The location report could not be saved.",
       "wearable_not_registered": "The wearable is not registered to this tourist.",
@@ -638,6 +640,7 @@
       "wearable_active_expedition": "A wearable transmitting during an active expedition cannot be unlinked.",
       "wearable_unlink_error": "The wearable could not be unlinked.",
       "alert_update_error": "The safety alert could not be updated.",
+      "resolve_alert": "Resolve alert",
       "alert_create_error": "The safety alert could not be created.",
       "alert_types": {
         "ROUTE_DEVIATION": "Route deviation",

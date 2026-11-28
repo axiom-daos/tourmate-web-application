@@ -532,6 +532,7 @@
     },
     "resolution_note_prompt": "Ingresa una nota de resolución (al menos 5 caracteres):",
     "resolution_note_required": "Ingresa una nota de resolución de al menos 5 caracteres.",
+    "access_denied": "Tu rol actual no tiene permiso para realizar esta acción.",
     "sync_pending": "Sincronizar pendientes ({{count}})",
     "syncing": "Sincronizando ({{count}})...",
     "pending_offline": "{{count}} reporte(s) guardado(s) localmente sin conexión. Se sincronizarán automáticamente o puedes usar el botón superior.",
@@ -627,6 +628,7 @@
       "expedition_id": "Expedición",
       "tourist_id": "Participante",
       "data_load_error": "No se pudieron cargar los datos de seguridad. Inténtalo de nuevo.",
+      "summary_load_error": "No se pudo cargar el resumen de monitoreo de la expedición.",
       "invalid_location": "Ingresa IDs de expedición y turista, coordenadas y fecha válidos.",
       "location_save_error": "No se pudo guardar el reporte de ubicación.",
       "wearable_not_registered": "El wearable no está registrado para este turista.",
@@ -639,6 +641,7 @@
       "wearable_active_expedition": "No se puede desvincular un wearable que transmite durante una expedición activa.",
       "wearable_unlink_error": "No se pudo desvincular el wearable.",
       "alert_update_error": "No se pudo actualizar la alerta de seguridad.",
+      "resolve_alert": "Resolver alerta",
       "alert_create_error": "No se pudo crear la alerta de seguridad.",
       "alert_types": {
         "ROUTE_DEVIATION": "Desvío de ruta",
