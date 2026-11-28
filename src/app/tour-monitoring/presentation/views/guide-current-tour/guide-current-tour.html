@@ -1,0 +1,325 @@
+<section class="tm-guide-page" aria-labelledby="guide-page-title">
+  <header class="tm-guide-header">
+    <div>
+      <p class="tm-eyebrow">{{ 'tourExecution.guide.eyebrow' | translate }}</p>
+      <h1 id="guide-page-title">{{ 'tourExecution.guide.title' | translate }}</h1>
+    </div>
+    <nav class="tm-role-links" [attr.aria-label]="'tourExecution.role_switcher' | translate">
+      <a mat-stroked-button routerLink="/monitoring/active-tours" class="tm-touch-btn">
+        <mat-icon aria-hidden="true">list</mat-icon>
+        {{ 'activeTours.list_title' | translate }}
+      </a>
+      <a mat-stroked-button routerLink="/monitoring/live" class="tm-touch-btn">
+        <mat-icon aria-hidden="true">map</mat-icon>
+        {{ 'option.monitoring' | translate }}
+      </a>
+      <a mat-stroked-button routerLink="/monitoring/tourist" class="tm-touch-btn">
+        <mat-icon aria-hidden="true">hiking</mat-icon>
+        {{ 'tourExecution.nav.tourist_view' | translate }}
+      </a>
+      <a mat-stroked-button routerLink="/monitoring/admin" class="tm-touch-btn">
+        <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
+        {{ 'tourExecution.nav.admin_view' | translate }}
+      </a>
+    </nav>
+  </header>
+
+  @if (assignedExpeditions().length > 1) {
+    <div class="tm-status-strip">
+      <strong>{{ 'profiles.tours.title' | translate }}:</strong>
+      <div class="tm-badge-group">
+        @for (item of assignedExpeditions(); track item.activeTour.id) {
+          <button
+            mat-stroked-button
+            type="button"
+            class="tm-touch-btn"
+            (click)="selectAssignedTour(item.activeTour.id)"
+          >
+            #{{ item.activeTour.id }} · {{ item.title }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  <div aria-live="polite" aria-atomic="true">
+    @if (feedbackKey(); as msgKey) {
+      <div class="tm-banner tm-banner--success" role="status">
+        <mat-icon aria-hidden="true">check_circle</mat-icon>
+        <span>{{ msgKey | translate }}</span>
+      </div>
+    }
+    @if (errorKey(); as errKey) {
+      <div class="tm-banner tm-banner--error" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ errKey | translate }}</span>
+        <button mat-stroked-button type="button" class="tm-touch-btn" (click)="retryLoad()">
+          {{ 'tourExecution.common.retry' | translate }}
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (loading() && !effectiveExecution()) {
+    <div class="tm-skeleton-grid" role="status" [attr.aria-label]="'common.loading' | translate">
+      <div class="tm-skeleton-card"></div>
+      <div class="tm-skeleton-card"></div>
+      <div class="tm-skeleton-card"></div>
+    </div>
+  } @else if (!effectiveExecution()) {
+    <article class="tm-empty-state">
+      <mat-icon aria-hidden="true">explore_off</mat-icon>
+      <h2>{{ 'tourExecution.guide.empty_title' | translate }}</h2>
+      <p>{{ 'tourExecution.guide.empty_description' | translate }}</p>
+      <button mat-flat-button type="button" class="tm-primary-btn tm-touch-btn" (click)="retryLoad()">
+        <mat-icon aria-hidden="true">refresh</mat-icon>
+        {{ 'tourExecution.common.retry' | translate }}
+      </button>
+    </article>
+  } @else {
+    @if (effectiveExecution(); as exec) {
+      <div class="tm-status-strip" aria-live="polite">
+        <div class="tm-badge-group">
+          <span class="tm-chip" [attr.data-status]="exec.status">
+            <mat-icon aria-hidden="true">
+              {{ exec.status === 'IN_PROGRESS' ? 'play_circle' : exec.status === 'PAUSED' ? 'pause_circle' : 'schedule' }}
+            </mat-icon>
+            <strong>{{ ('tourExecution.status.' + exec.status) | translate }}</strong>
+          </span>
+
+          <span class="tm-chip" [attr.data-risk]="exec.riskLevel">
+            <mat-icon aria-hidden="true">
+              {{ exec.riskLevel === 'CRITICAL' || exec.riskLevel === 'HIGH' ? 'warning' : 'verified_user' }}
+            </mat-icon>
+            <strong>{{ ('tourExecution.risk.' + exec.riskLevel) | translate }}</strong>
+          </span>
+        </div>
+
+        <button
+          mat-flat-button
+          type="button"
+          class="tm-sos-btn"
+          [disabled]="!canTriggerSos() || actionBusy()"
+          (click)="openSosConfirmation()"
+        >
+          <mat-icon aria-hidden="true">sos</mat-icon>
+          <span>{{ 'tourExecution.sos.trigger_btn' | translate }}</span>
+        </button>
+      </div>
+
+      <div class="tm-guide-grid">
+        <article class="tm-card">
+          <h2>{{ 'tourExecution.guide.next_checkpoint' | translate }}</h2>
+          @if (exec.nextCheckpoint; as cp) {
+            <p class="tm-cp-title">#{{ cp.sequenceOrder }} · {{ cp.name }}</p>
+            <p class="tm-cp-meta">
+              {{ 'tourExecution.common.expected_arrival' | translate }}:
+              {{ cp.expectedArrival | date: 'shortTime' }}
+            </p>
+          } @else {
+            <p class="tm-cp-meta">{{ 'tourExecution.guide.all_checkpoints_reached' | translate }}</p>
+          }
+
+          <div class="tm-actions-bar">
+            <button
+              mat-flat-button
+              type="button"
+              class="tm-primary-btn tm-touch-btn"
+              [disabled]="!canStart() || actionBusy()"
+              (click)="startTour()"
+            >
+              <mat-icon aria-hidden="true">play_arrow</mat-icon>
+              {{ 'tourExecution.actions.start' | translate }}
+            </button>
+
+            <button
+              mat-flat-button
+              type="button"
+              class="tm-primary-btn tm-touch-btn"
+              [disabled]="!canReachCheckpoint() || actionBusy()"
+              (click)="markNextCheckpointReached()"
+            >
+              <mat-icon aria-hidden="true">flag</mat-icon>
+              {{ 'tourExecution.actions.reach_checkpoint' | translate }}
+            </button>
+
+            @if (canPause()) {
+              <button
+                mat-stroked-button
+                type="button"
+                class="tm-touch-btn"
+                [disabled]="actionBusy()"
+                (click)="showPauseForm.set(!showPauseForm())"
+              >
+                <mat-icon aria-hidden="true">pause</mat-icon>
+                {{ 'tourExecution.actions.pause' | translate }}
+              </button>
+            }
+
+            @if (canResume()) {
+              <button
+                mat-flat-button
+                type="button"
+                class="tm-primary-btn tm-touch-btn"
+                [disabled]="actionBusy()"
+                (click)="resumeTour()"
+              >
+                <mat-icon aria-hidden="true">play_circle</mat-icon>
+                {{ 'tourExecution.actions.resume' | translate }}
+              </button>
+            }
+
+            <button
+              mat-stroked-button
+              type="button"
+              class="tm-touch-btn"
+              [disabled]="!canComplete() || actionBusy()"
+              (click)="completeTour()"
+            >
+              <mat-icon aria-hidden="true">task_alt</mat-icon>
+              {{ 'tourExecution.actions.complete' | translate }}
+            </button>
+          </div>
+
+          @if (showPauseForm()) {
+            <form class="tm-inline-form" (ngSubmit)="submitPause()">
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'tourExecution.actions.pause_reason_label' | translate }}</mat-label>
+                <input
+                  matInput
+                  required
+                  name="pauseReason"
+                  [ngModel]="pauseReason()"
+                  (ngModelChange)="pauseReason.set($event)"
+                />
+              </mat-form-field>
+              <button
+                mat-flat-button
+                type="submit"
+                class="tm-primary-btn tm-touch-btn"
+                [disabled]="!pauseReason().trim() || actionBusy()"
+              >
+                {{ 'tourExecution.actions.confirm_pause' | translate }}
+              </button>
+            </form>
+          }
+        </article>
+
+        <article class="tm-card">
+          <div class="tm-card-head">
+            <h2>{{ 'tourExecution.guide.participants_title' | translate }}</h2>
+            <span class="tm-counter">
+              {{ exec.checkedInCount }}/{{ exec.totalParticipants }}
+            </span>
+          </div>
+
+          @if (effectiveParticipants(); as ps) {
+            <ul class="tm-participant-list">
+              @for (p of ps.participants; track p.participantId) {
+                <li class="tm-participant-row">
+                  <div>
+                    <strong>#{{ p.participantId }} ({{ 'tourExecution.common.tourist' | translate }} #{{ p.touristId }})</strong>
+                    <span class="tm-subtext">
+                      <mat-icon aria-hidden="true">
+                        {{ p.status === 'PRESENT' ? 'check_circle' : 'schedule' }}
+                      </mat-icon>
+                      {{ ('tourExecution.attendance.' + p.status) | translate }}
+                    </span>
+                  </div>
+                  @if (p.status !== 'PRESENT') {
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      class="tm-touch-btn"
+                      [disabled]="!canCheckIn() || actionBusy()"
+                      (click)="checkIn(p.participantId)"
+                    >
+                      <mat-icon aria-hidden="true">how_to_reg</mat-icon>
+                      {{ 'tourExecution.actions.check_in' | translate }}
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </article>
+
+        <article class="tm-card">
+          <div class="tm-card-head">
+            <h2>{{ 'tourExecution.incidents.title' | translate }}</h2>
+            <button
+              mat-stroked-button
+              type="button"
+              class="tm-touch-btn"
+              (click)="showIncidentForm.set(!showIncidentForm())"
+            >
+              <mat-icon aria-hidden="true">report_problem</mat-icon>
+              {{ 'tourExecution.incidents.report_btn' | translate }}
+            </button>
+          </div>
+
+          @if (showIncidentForm()) {
+            <form class="tm-inline-form" (ngSubmit)="submitIncident()">
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'tourExecution.incidents.type_label' | translate }}</mat-label>
+                <input
+                  matInput
+                  required
+                  name="incidentType"
+                  [ngModel]="incidentType()"
+                  (ngModelChange)="incidentType.set($event)"
+                />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'tourExecution.incidents.severity_label' | translate }}</mat-label>
+                <mat-select
+                  name="incidentSeverity"
+                  [ngModel]="incidentSeverity()"
+                  (ngModelChange)="incidentSeverity.set($event)"
+                >
+                  <mat-option value="LOW">{{ 'incidents.severity_values.LOW' | translate }}</mat-option>
+                  <mat-option value="MEDIUM">{{ 'incidents.severity_values.MEDIUM' | translate }}</mat-option>
+                  <mat-option value="HIGH">{{ 'incidents.severity_values.HIGH' | translate }}</mat-option>
+                  <mat-option value="CRITICAL">{{ 'incidents.severity_values.CRITICAL' | translate }}</mat-option>
+                </mat-select>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'tourExecution.incidents.description_label' | translate }}</mat-label>
+                <textarea
+                  matInput
+                  rows="2"
+                  required
+                  name="incidentDescription"
+                  [ngModel]="incidentDescription()"
+                  (ngModelChange)="incidentDescription.set($event)"
+                ></textarea>
+              </mat-form-field>
+
+              <button
+                mat-flat-button
+                type="submit"
+                class="tm-primary-btn tm-touch-btn"
+                [disabled]="!incidentDescription().trim() || actionBusy()"
+              >
+                {{ 'tourExecution.incidents.submit_btn' | translate }}
+              </button>
+            </form>
+          }
+
+          @if (exec.activeAlerts.length > 0) {
+            <div class="tm-alerts-box" role="region" [attr.aria-label]="'tourExecution.alerts.active' | translate">
+              @for (alert of exec.activeAlerts; track alert.id) {
+                <div class="tm-alert-item">
+                  <mat-icon aria-hidden="true">notification_important</mat-icon>
+                  <span><strong>[{{ alert.type }}]</strong> {{ alert.message }}</span>
+                </div>
+              }
+            </div>
+          }
+        </article>
+      </div>
+    }
+  }
+</section>
