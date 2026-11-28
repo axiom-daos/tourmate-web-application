@@ -1,5 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { Observable, throwError } from 'rxjs';
 import { IncidentStore } from './incident.store';
+import { SafetyRoleContext } from './safety-role.context';
 import { Incident } from '../domain/model/aggregates/incident.entity';
 import { IncidentStatus } from '../domain/model/value-object/incident-status';
 import {
@@ -8,24 +10,22 @@ import {
   NewTelemetryRecord,
   NewWearableRecord,
   SafetyAlert,
-  SafetyAlertType,
   TelemetryRecord,
   WearableRecord,
 } from '../domain/model/safety-records';
-import { SafetyMonitoringApi } from '../infrastructure/safety-monitoring-api';
-
-const ROUTE_DEVIATION_THRESHOLD_METERS = 500;
-const COMMUNICATION_TIMEOUT_MS = 5 * 60 * 1000;
+import { SafetyMonitoringApi, SafetyMonitoringData } from '../infrastructure/safety-monitoring-api';
 
 @Injectable({ providedIn: 'root' })
 export class SafetyMonitoringStore {
   private readonly api = inject(SafetyMonitoringApi);
   private readonly incidentStore = inject(IncidentStore);
+  private readonly roleContext = inject(SafetyRoleContext);
 
   private readonly locationsSignal = signal<LocationReport[]>([]);
   private readonly alertsSignal = signal<SafetyAlert[]>([]);
   private readonly telemetrySignal = signal<TelemetryRecord[]>([]);
   private readonly wearablesSignal = signal<WearableRecord[]>([]);
+  private readonly summarySignal = signal<SafetyMonitoringData | null>(null);
   private readonly loadingSignal = signal(false);
   private readonly errorSignal = signal<string | null>(null);
 
@@ -33,40 +33,27 @@ export class SafetyMonitoringStore {
   readonly alerts = this.alertsSignal.asReadonly();
   readonly telemetry = this.telemetrySignal.asReadonly();
   readonly wearables = this.wearablesSignal.asReadonly();
+  readonly summary = this.summarySignal.asReadonly();
   readonly loading = this.loadingSignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
 
   readonly allAlerts = computed<SafetyAlert[]>(() => [
     ...this.alertsSignal(),
-    ...this.incidentStore
-      .incidents()
-      .map((incident) => ({
-        id: `incident-${incident.id}`,
-        incidentId: incident.id,
-        expeditionId: incident.activeTourId,
-        touristId: incident.reportedByUserId,
-        type: 'INCIDENT' as const,
-        severity: incident.severity,
-        message: incident.description,
-        createdAt: incident.reportedAt,
-        status:
-          incident.status === IncidentStatus.IN_REVIEW
-            ? ('ACKNOWLEDGED' as const)
-            : incident.status === IncidentStatus.RESOLVED ||
-                incident.status === IncidentStatus.CLOSED
-              ? ('RESOLVED' as const)
-              : ('ACTIVE' as const),
-        sourceRecordId: incident.id,
-      })),
+    ...this.incidentStore.visibleIncidents().map((incident) => this.toIncidentAlert(incident)),
   ]);
 
+  readonly visibleLocations = computed(() => this.scopeToActor(this.locationsSignal()));
+  readonly visibleAlerts = computed(() => this.scopeToActor(this.allAlerts()));
+  readonly visibleTelemetry = computed(() => this.scopeToActor(this.telemetrySignal()));
+  readonly visibleWearables = computed(() => this.scopeToActor(this.wearablesSignal()));
+
   readonly activeAlerts = computed(() =>
-    this.allAlerts().filter((alert) => alert.status === 'ACTIVE'),
+    this.visibleAlerts().filter((alert) => alert.status === 'ACTIVE'),
   );
 
   readonly latestTelemetry = computed(() => {
     const latestByParticipant = new Map<string, TelemetryRecord>();
-    for (const record of [...this.telemetrySignal()].sort(
+    for (const record of [...this.visibleTelemetry()].sort(
       (left, right) => Date.parse(right.recordedAt) - Date.parse(left.recordedAt),
     )) {
       const key = `${record.expeditionId}:${record.touristId}`;
@@ -77,7 +64,7 @@ export class SafetyMonitoringStore {
 
   readonly latestLocations = computed(() => {
     const latestByParticipant = new Map<string, LocationReport>();
-    for (const location of [...this.locationsSignal()].sort(
+    for (const location of [...this.visibleLocations()].sort(
       (left, right) => Date.parse(right.recordedAt) - Date.parse(left.recordedAt),
     )) {
       const key = `${location.expeditionId}:${location.touristId}`;
@@ -94,262 +81,142 @@ export class SafetyMonitoringStore {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
     this.api.getSafetyData().subscribe({
-      next: ({ locations, alerts, telemetry, wearables }) => {
-        this.locationsSignal.set(locations);
-        this.alertsSignal.set(alerts);
-        this.telemetrySignal.set(telemetry);
-        this.wearablesSignal.set(wearables);
+      next: (data) => {
+        this.setData(data);
         this.loadingSignal.set(false);
-        this.evaluateCommunicationAlerts();
       },
       error: (error) => {
         this.loadingSignal.set(false);
-        this.errorSignal.set('incidents.safety.data_load_error');
+        this.errorSignal.set(
+          error.status === 403 ? 'incidents.access_denied' : 'incidents.safety.data_load_error',
+        );
         console.error('Error loading safety monitoring data', error);
       },
     });
   }
 
+  loadMonitoringSummary(expeditionId: number): void {
+    if (!this.roleContext.canViewMonitoringSummary()) {
+      this.summarySignal.set(null);
+      return;
+    }
+    this.api.getMonitoringSummary(expeditionId).subscribe({
+      next: (summary) => {
+        this.summarySignal.set(summary);
+        this.errorSignal.set(null);
+      },
+      error: (error) => {
+        this.summarySignal.set(null);
+        this.errorSignal.set(
+          error.status === 403 ? 'incidents.access_denied' : 'incidents.safety.summary_load_error',
+        );
+        console.error('Error loading expedition monitoring summary', error);
+      },
+    });
+  }
+
+  clearMonitoringSummary(): void {
+    this.summarySignal.set(null);
+  }
+
   reportLocation(location: Omit<LocationReport, 'id'>): void {
-    if (
-      !Number.isInteger(location.expeditionId) ||
-      location.expeditionId <= 0 ||
-      !Number.isInteger(location.touristId) ||
-      location.touristId <= 0 ||
-      !this.isValidCoordinates(location.latitude, location.longitude) ||
-      ((location.expectedLatitude !== undefined || location.expectedLongitude !== undefined) &&
-        (location.expectedLatitude === undefined ||
-          location.expectedLongitude === undefined ||
-          !this.isValidCoordinates(location.expectedLatitude, location.expectedLongitude))) ||
-      !Number.isFinite(Date.parse(location.recordedAt))
-    ) {
+    if (!this.canAccessUserRecord(location.touristId)) return;
+    if (!this.isValidLocation(location)) {
       this.errorSignal.set('incidents.safety.invalid_location');
       return;
     }
-
     this.api.createLocation(location).subscribe({
       next: (created) => {
         this.locationsSignal.update((locations) => [created, ...locations]);
         this.errorSignal.set(null);
-        if (
-          location.expectedLatitude !== undefined &&
-          location.expectedLongitude !== undefined &&
-          this.distanceInMeters(
-            location.latitude,
-            location.longitude,
-            location.expectedLatitude,
-            location.expectedLongitude,
-          ) > ROUTE_DEVIATION_THRESHOLD_METERS
-        ) {
-          this.createSafetyAlert({
-            ...(created.incidentId !== undefined
-              ? { incidentId: created.incidentId }
-              : {}),
-            expeditionId: location.expeditionId,
-            touristId: location.touristId,
-            type: 'ROUTE_DEVIATION',
-            severity: 'HIGH',
-            message: 'incidents.safety.alert_messages.route_deviation',
-            createdAt: new Date().toISOString(),
-            status: 'ACTIVE',
-            sourceRecordId: created.id,
-          });
-        }
+        this.refresh();
       },
       error: (error) => {
-        this.errorSignal.set('incidents.safety.location_save_error');
+        this.errorSignal.set(
+          error.status === 403 ? 'incidents.access_denied' : 'incidents.safety.location_save_error',
+        );
         console.error('Error saving location report', error);
       },
     });
   }
 
   updateLocation(location: LocationReport): void {
-    if (
-      !Number.isInteger(location.expeditionId) ||
-      location.expeditionId <= 0 ||
-      !Number.isInteger(location.touristId) ||
-      location.touristId <= 0 ||
-      !this.isValidCoordinates(location.latitude, location.longitude) ||
-      ((location.expectedLatitude !== undefined || location.expectedLongitude !== undefined) &&
-        (location.expectedLatitude === undefined ||
-          location.expectedLongitude === undefined ||
-          !this.isValidCoordinates(location.expectedLatitude, location.expectedLongitude))) ||
-      !Number.isFinite(Date.parse(location.recordedAt))
-    ) {
+    if (!this.canAccessUserRecord(location.touristId)) return;
+    if (!this.isValidLocation(location)) {
       this.errorSignal.set('incidents.safety.invalid_location');
       return;
     }
-
     this.api.updateLocation(location).subscribe({
       next: (saved) => {
         this.locationsSignal.update((locations) =>
-          locations.map((item) =>
-            String(item.id) === String(saved.id) ? saved : item,
-          ),
+          locations.map((item) => (String(item.id) === String(saved.id) ? saved : item)),
         );
         this.errorSignal.set(null);
       },
       error: (error) => {
-        this.errorSignal.set('incidents.safety.location_save_error');
+        this.errorSignal.set(
+          error.status === 403 ? 'incidents.access_denied' : 'incidents.safety.location_save_error',
+        );
         console.error('Error updating location report', error);
       },
     });
   }
 
-  ingestTelemetry(record: Omit<TelemetryRecord, 'id'>): void {
-    const wearable = this.wearablesSignal().find(
-      (item) =>
-        item.deviceId === record.wearableId &&
-        Number(item.touristId) === Number(record.touristId) &&
-        (item.activeExpeditionId == null ||
-          Number(item.activeExpeditionId) === Number(record.expeditionId)),
-    );
-    if (!wearable) {
-      this.errorSignal.set('incidents.safety.wearable_not_registered');
-      return;
-    }
+  ingestTelemetry(record: NewTelemetryRecord): void {
+    if (!this.canAccessUserRecord(record.touristId)) return;
     if (!this.isValidTelemetry(record)) {
       this.errorSignal.set('incidents.safety.invalid_telemetry');
       return;
     }
-
     this.api.createTelemetry(record).subscribe({
       next: (created) => {
         this.telemetrySignal.update((records) => [created, ...records]);
         this.errorSignal.set(null);
-        const criticalVital =
-          created.heartRate >= 120 ||
-          created.heartRate <= 40 ||
-          created.bloodOxygen < 90;
-        if (criticalVital) {
-          this.createSafetyAlert({
-            ...(created.incidentId !== undefined
-              ? { incidentId: created.incidentId }
-              : {}),
-            expeditionId: created.expeditionId,
-            touristId: created.touristId,
-            type: 'HEALTH_CRITICAL',
-            severity: 'CRITICAL',
-            message: 'incidents.safety.alert_messages.health_critical',
-            createdAt: new Date().toISOString(),
-            status: 'ACTIVE',
-            sourceRecordId: created.id,
-          });
-        }
-        if (created.connectivity === 'DISCONNECTED') {
-          this.createSafetyAlert({
-            ...(created.incidentId !== undefined
-              ? { incidentId: created.incidentId }
-              : {}),
-            expeditionId: created.expeditionId,
-            touristId: created.touristId,
-            type: 'COMMUNICATION_LOST',
-            severity: 'HIGH',
-            message: 'incidents.safety.alert_messages.communication_lost',
-            createdAt: new Date().toISOString(),
-            status: 'ACTIVE',
-            sourceRecordId: created.id,
-          });
-        }
-        const updatedWearable = {
-          ...wearable,
-          batteryLevel: created.batteryLevel,
-          connectivity: created.connectivity,
-          lastSyncAt: created.recordedAt,
-        };
-        this.api.updateWearable(updatedWearable).subscribe({
-          next: (saved) =>
-            this.wearablesSignal.update((wearables) =>
-              wearables.map((item) =>
-                String(item.id) === String(saved.id) ? saved : item,
-              ),
-            ),
-          error: (error) => {
-            this.errorSignal.set('incidents.safety.wearable_status_save_error');
-            console.error('Error updating wearable status', error);
-          },
-        });
+        this.refresh();
       },
       error: (error) => {
-        this.errorSignal.set('incidents.safety.telemetry_save_error');
+        this.errorSignal.set(
+          error.status === 403
+            ? 'incidents.access_denied'
+            : 'incidents.safety.telemetry_save_error',
+        );
         console.error('Error ingesting wearable telemetry', error);
       },
     });
   }
 
-  updateTelemetry(record: TelemetryRecord): void {
-    if (!this.isValidTelemetry(record)) {
-      this.errorSignal.set('incidents.safety.invalid_telemetry');
-      return;
-    }
-
-    this.api.updateTelemetry(record).subscribe({
-      next: (saved) => {
-        this.telemetrySignal.update((records) =>
-          records.map((item) =>
-            String(item.id) === String(saved.id) ? saved : item,
-          ),
-        );
-        this.errorSignal.set(null);
-      },
-      error: (error) => {
-        this.errorSignal.set('incidents.safety.telemetry_save_error');
-        console.error('Error updating wearable telemetry', error);
-      },
-    });
-  }
-
-  linkWearable(
-    wearable: Omit<NewWearableRecord, 'batteryLevel' | 'connectivity' | 'lastSyncAt'> &
-      Partial<Pick<WearableRecord, 'batteryLevel' | 'connectivity' | 'lastSyncAt'>> & {
-        id?: string | number;
-      },
-  ): void {
+  linkWearable(wearable: NewWearableRecord): void {
+    if (!this.canAccessUserRecord(wearable.touristId)) return;
     const deviceId = wearable.deviceId.trim();
     if (!deviceId || !Number.isInteger(wearable.touristId) || wearable.touristId <= 0) {
       this.errorSignal.set('incidents.safety.invalid_wearable');
       return;
     }
-    if (
-      this.wearablesSignal().some(
-        (item) =>
-          item.deviceId === deviceId &&
-          String(item.id) !== String(wearable.id ?? ''),
-      )
-    ) {
+    if (this.wearablesSignal().some((item) => item.deviceId === deviceId)) {
       this.errorSignal.set('incidents.safety.wearable_already_linked');
       return;
     }
 
-    const payload = {
-      ...wearable,
-      deviceId,
-      batteryLevel: wearable.batteryLevel ?? 100,
-      connectivity: wearable.connectivity ?? ('CONNECTED' as const),
-      lastSyncAt: wearable.lastSyncAt ?? new Date().toISOString(),
-    };
-    const request = wearable.id
-      ? this.api.updateWearable({ ...payload, id: wearable.id })
-      : this.api.createWearable(payload);
-    request.subscribe({
+    this.api.createWearable({ ...wearable, deviceId }).subscribe({
       next: (created) => {
-        this.wearablesSignal.update((items) =>
-          wearable.id
-            ? items.map((item) =>
-                String(item.id) === String(created.id) ? created : item,
-              )
-            : [created, ...items],
-        );
+        this.wearablesSignal.update((items) => [created, ...items]);
         this.errorSignal.set(null);
       },
       error: (error) => {
-        this.errorSignal.set('incidents.safety.wearable_link_error');
+        this.errorSignal.set(
+          error.status === 403 ? 'incidents.access_denied' : 'incidents.safety.wearable_link_error',
+        );
         console.error('Error linking wearable', error);
       },
     });
   }
 
   unlinkWearable(wearable: WearableRecord): void {
+    if (!this.roleContext.canDeleteIncident()) {
+      this.errorSignal.set('incidents.access_denied');
+      return;
+    }
+    if (!this.canAccessUserRecord(wearable.touristId)) return;
     if (wearable.activeExpeditionId != null) {
       this.errorSignal.set('incidents.safety.wearable_active_expedition');
       return;
@@ -362,13 +229,21 @@ export class SafetyMonitoringStore {
         this.errorSignal.set(null);
       },
       error: (error) => {
-        this.errorSignal.set('incidents.safety.wearable_unlink_error');
+        this.errorSignal.set(
+          error.status === 403
+            ? 'incidents.access_denied'
+            : 'incidents.safety.wearable_unlink_error',
+        );
         console.error('Error unlinking wearable', error);
       },
     });
   }
 
   acknowledgeAlert(alert: SafetyAlert): void {
+    if (!this.roleContext.canManageAlerts()) {
+      this.errorSignal.set('incidents.access_denied');
+      return;
+    }
     if (alert.type === 'INCIDENT') {
       const incident = this.incidentStore
         .incidents()
@@ -393,9 +268,29 @@ export class SafetyMonitoringStore {
       );
       return;
     }
+    this.transitionAlert(alert, 'acknowledge');
+  }
 
-    const updated = { ...alert, status: 'ACKNOWLEDGED' as const };
-    this.api.updateAlert(updated).subscribe({
+  resolveAlert(alert: SafetyAlert): void {
+    if (!this.roleContext.canManageAlerts()) {
+      this.errorSignal.set('incidents.access_denied');
+      return;
+    }
+    this.transitionAlert(alert, 'resolve');
+  }
+
+  exportExpeditionReport(expeditionId: number): Observable<Blob> {
+    if (!this.roleContext.canExportCsv()) {
+      this.errorSignal.set('incidents.access_denied');
+      return throwError(() => new Error('Current role cannot export monitoring reports.'));
+    }
+    return this.api.exportMonitoringCsv(expeditionId);
+  }
+
+  private transitionAlert(alert: SafetyAlert, action: 'acknowledge' | 'resolve'): void {
+    const request =
+      action === 'acknowledge' ? this.api.acknowledgeAlert(alert) : this.api.resolveAlert(alert);
+    request.subscribe({
       next: (saved) => {
         this.alertsSignal.update((alerts) =>
           alerts.map((item) => (String(item.id) === String(saved.id) ? saved : item)),
@@ -403,124 +298,83 @@ export class SafetyMonitoringStore {
         this.errorSignal.set(null);
       },
       error: (error) => {
-        this.errorSignal.set('incidents.safety.alert_update_error');
-        console.error('Error acknowledging safety alert', error);
-      },
-    });
-  }
-
-  exportExpeditionReport(expeditionId: number): string {
-    const rows: unknown[][] = [
-      ['recordType', 'recordId', 'expeditionId', 'touristId', 'recordedAt', 'details'],
-      ...this.locationsSignal()
-        .filter((record) => record.expeditionId === expeditionId)
-        .map((record) => [
-          'location',
-          record.id,
-          record.expeditionId,
-          record.touristId,
-          record.recordedAt,
-          `${record.latitude},${record.longitude}`,
-        ]),
-      ...this.telemetrySignal()
-        .filter((record) => record.expeditionId === expeditionId)
-        .map((record) => [
-          'telemetry',
-          record.id,
-          record.expeditionId,
-          record.touristId,
-          record.recordedAt,
-          `heartRate=${record.heartRate}; bloodOxygen=${record.bloodOxygen}; battery=${record.batteryLevel}; connectivity=${record.connectivity}`,
-        ]),
-      ...this.alertsSignal()
-        .filter((record) => record.expeditionId === expeditionId)
-        .map((record) => [
-          'alert',
-          record.id,
-          record.expeditionId,
-          record.touristId,
-          record.createdAt,
-          `${record.type}; ${record.severity}; ${record.status}; ${record.message}`,
-        ]),
-      ...this.incidentStore
-        .incidents()
-        .filter((record) => record.activeTourId === expeditionId)
-        .map((record) => [
-          'incident',
-          record.id,
-          record.activeTourId,
-          record.reportedByUserId,
-          record.reportedAt,
-          `${record.status}; ${record.severity}; ${record.description}`,
-        ]),
-    ];
-    return rows.map((row) => row.map((field) => this.escapeCsv(field)).join(',')).join('\r\n');
-  }
-
-  private createSafetyAlert(alert: NewSafetyAlert): void {
-    const duplicate = this.alertsSignal().some(
-      (item) =>
-        item.status === 'ACTIVE' &&
-        String(item.incidentId ?? '') === String(alert.incidentId ?? '') &&
-        item.expeditionId === alert.expeditionId &&
-        item.touristId === alert.touristId &&
-        item.type === alert.type,
-    );
-    if (duplicate) return;
-
-    this.api.createAlert(alert).subscribe({
-      next: (created) => this.alertsSignal.update((items) => [created, ...items]),
-      error: (error) => {
-        this.errorSignal.set('incidents.safety.alert_create_error');
-        console.error('Error creating safety alert', error);
-      },
-    });
-  }
-
-  private evaluateCommunicationAlerts(): void {
-    const now = Date.now();
-    for (const wearable of this.wearablesSignal()) {
-      const lastSync = Date.parse(wearable.lastSyncAt);
-      const hasLostCommunication =
-        wearable.connectivity === 'DISCONNECTED' ||
-        (Number.isFinite(lastSync) && now - lastSync > COMMUNICATION_TIMEOUT_MS);
-      if (!hasLostCommunication || wearable.activeExpeditionId == null) continue;
-      const relatedIncident = this.incidentStore
-        .incidents()
-        .find(
-          (incident) =>
-            incident.activeTourId === wearable.activeExpeditionId &&
-            incident.reportedByUserId === wearable.touristId,
+        this.errorSignal.set(
+          error.status === 403 ? 'incidents.access_denied' : 'incidents.safety.alert_update_error',
         );
-
-      this.createSafetyAlert({
-        ...(relatedIncident ? { incidentId: relatedIncident.id } : {}),
-        expeditionId: wearable.activeExpeditionId,
-        touristId: wearable.touristId,
-        type: 'COMMUNICATION_LOST',
-        severity: 'HIGH',
-        message: 'incidents.safety.alert_messages.communication_lost',
-        createdAt: new Date().toISOString(),
-        status: 'ACTIVE',
-      });
-    }
+        console.error(`Error ${action}ing safety alert`, error);
+      },
+    });
   }
 
-  private isValidTelemetry(record: Omit<TelemetryRecord, 'id'>): boolean {
+  private setData(data: SafetyMonitoringData): void {
+    this.locationsSignal.set(data.locations);
+    this.alertsSignal.set(data.alerts);
+    this.telemetrySignal.set(data.telemetry);
+    this.wearablesSignal.set(data.wearables);
+  }
+
+  private scopeToActor<T extends { touristId: number }>(records: T[]): T[] {
+    if (this.roleContext.capabilities().canViewAllRecords) return records;
+    const userId = this.roleContext.userId();
+    return userId === null ? [] : records.filter((record) => record.touristId === userId);
+  }
+
+  private canAccessUserRecord(userId: number): boolean {
+    if (this.roleContext.capabilities().canViewAllRecords || userId === this.roleContext.userId()) {
+      return true;
+    }
+    this.errorSignal.set('incidents.access_denied');
+    return false;
+  }
+
+  private toIncidentAlert(incident: Incident): SafetyAlert {
+    return {
+      id: `incident-${incident.id}`,
+      incidentId: incident.id,
+      expeditionId: incident.activeTourId,
+      touristId: incident.reportedByUserId,
+      type: 'INCIDENT',
+      severity: incident.severity,
+      message: incident.description,
+      createdAt: incident.reportedAt,
+      status:
+        incident.status === IncidentStatus.IN_REVIEW
+          ? 'ACKNOWLEDGED'
+          : incident.status === IncidentStatus.RESOLVED || incident.status === IncidentStatus.CLOSED
+            ? 'RESOLVED'
+            : 'ACTIVE',
+      sourceRecordId: incident.id,
+    };
+  }
+
+  private isValidLocation(location: Omit<LocationReport, 'id'>): boolean {
+    return (
+      Number.isInteger(location.expeditionId) &&
+      location.expeditionId > 0 &&
+      Number.isInteger(location.touristId) &&
+      location.touristId > 0 &&
+      this.isValidCoordinates(location.latitude, location.longitude) &&
+      ((location.expectedLatitude === undefined && location.expectedLongitude === undefined) ||
+        (location.expectedLatitude !== undefined &&
+          location.expectedLongitude !== undefined &&
+          this.isValidCoordinates(location.expectedLatitude, location.expectedLongitude))) &&
+      Number.isFinite(Date.parse(location.recordedAt))
+    );
+  }
+
+  private isValidTelemetry(record: NewTelemetryRecord): boolean {
     return (
       Number.isInteger(record.expeditionId) &&
       record.expeditionId > 0 &&
       Number.isInteger(record.touristId) &&
       record.touristId > 0 &&
       Number.isFinite(record.heartRate) &&
-      record.heartRate >= 25 &&
-      record.heartRate <= 240 &&
+      record.heartRate >= 1 &&
+      record.heartRate <= 300 &&
       Number.isFinite(record.bloodOxygen) &&
-      record.bloodOxygen >= 50 &&
+      record.bloodOxygen >= 0 &&
       record.bloodOxygen <= 100 &&
-      Number.isFinite(record.batteryLevel) &&
-      record.batteryLevel >= 0 &&
-      record.batteryLevel <= 100 &&
+      (record.connectivity === 'CONNECTED' || record.connectivity === 'DISCONNECTED') &&
       Number.isFinite(Date.parse(record.recordedAt))
     );
   }
@@ -534,27 +388,5 @@ export class SafetyMonitoringStore {
       longitude >= -180 &&
       longitude <= 180
     );
-  }
-
-  private distanceInMeters(
-    latitudeA: number,
-    longitudeA: number,
-    latitudeB: number,
-    longitudeB: number,
-  ): number {
-    const radians = (degrees: number) => (degrees * Math.PI) / 180;
-    const latitudeDelta = radians(latitudeB - latitudeA);
-    const longitudeDelta = radians(longitudeB - longitudeA);
-    const a =
-      Math.sin(latitudeDelta / 2) ** 2 +
-      Math.cos(radians(latitudeA)) *
-        Math.cos(radians(latitudeB)) *
-        Math.sin(longitudeDelta / 2) ** 2;
-    return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  private escapeCsv(value: unknown): string {
-    const text = String(value ?? '');
-    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 }
