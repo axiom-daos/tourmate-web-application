@@ -1,0 +1,60 @@
+<section class="auth-page">
+  <div class="auth-card">
+    <header class="auth-header">
+      <p class="eyebrow">{{ 'iam.eyebrow' | translate }}</p>
+      <h1>{{ 'iam.sign_in_title' | translate }}</h1>
+      <p>{{ 'iam.sign_in_subtitle' | translate }}</p>
+    </header>
+
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()">
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'iam.username' | translate }}</mat-label>
+        <input matInput formControlName="username" autocomplete="username" required />
+        @if (form.controls.username.touched && form.controls.username.invalid) {
+          <mat-error>{{ 'iam.username_error' | translate }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'iam.password' | translate }}</mat-label>
+        <input
+          matInput
+          type="password"
+          formControlName="password"
+          autocomplete="current-password"
+          required
+        />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <mat-error>{{ 'iam.password_error' | translate }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (errorMessage()) {
+        <div class="auth-error" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
+
+      <button
+        mat-flat-button
+        type="submit"
+        class="submit-btn"
+        [disabled]="form.invalid || submitting()"
+      >
+        {{ (submitting() ? 'common.loading' : 'iam.sign_in_btn') | translate }}
+      </button>
+    </form>
+
+    <footer class="auth-footer">
+      <div>
+        <span>{{ 'iam.no_account' | translate }}</span>
+        <a routerLink="/iam/sign-up">{{ 'iam.go_to_sign_up' | translate }}</a>
+      </div>
+      <div>
+        <span>{{ 'iam.forgot_password' | translate }}</span>
+        <a routerLink="/iam/reset-password">{{ 'iam.go_to_reset_password' | translate }}</a>
+      </div>
+    </footer>
+  </div>
+</section>

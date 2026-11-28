@@ -1,0 +1,87 @@
+<section class="auth-page">
+  <div class="auth-card">
+    <header class="auth-header">
+      <p class="eyebrow">{{ 'iam.eyebrow' | translate }}</p>
+      <h1>{{ 'iam.sign_up_title' | translate }}</h1>
+      <p>{{ 'iam.sign_up_subtitle' | translate }}</p>
+    </header>
+
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="form-row">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'profiles.first_name' | translate }}</mat-label>
+          <input matInput formControlName="firstName" autocomplete="given-name" required />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'profiles.last_name' | translate }}</mat-label>
+          <input matInput formControlName="lastName" autocomplete="family-name" required />
+        </mat-form-field>
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'profiles.email' | translate }}</mat-label>
+        <input matInput type="email" formControlName="email" autocomplete="email" required />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <mat-error>{{ 'profiles.email_invalid' | translate }}</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="form-row">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'iam.username' | translate }}</mat-label>
+          <input matInput formControlName="username" autocomplete="username" required />
+          @if (form.controls.username.touched && form.controls.username.invalid) {
+            <mat-error>{{ 'iam.username_error' | translate }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'profiles.role' | translate }}</mat-label>
+          <mat-select formControlName="role" required>
+            @for (role of availableRoles; track role) {
+              <mat-option [value]="role">
+                {{ 'profiles.roles.' + role.toLowerCase() | translate }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'iam.password' | translate }}</mat-label>
+        <input
+          matInput
+          type="password"
+          formControlName="password"
+          autocomplete="new-password"
+          required
+        />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <mat-error>{{ 'iam.password_error' | translate }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (errorMessage()) {
+        <div class="auth-error" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
+
+      <button
+        mat-flat-button
+        type="submit"
+        class="submit-btn"
+        [disabled]="form.invalid || submitting()"
+      >
+        {{ (submitting() ? 'common.loading' : 'iam.sign_up_btn') | translate }}
+      </button>
+    </form>
+
+    <footer class="auth-footer">
+      <span>{{ 'iam.already_have_account' | translate }}</span>
+      <a routerLink="/iam/sign-in">{{ 'iam.go_to_sign_in' | translate }}</a>
+    </footer>
+  </div>
+</section>
