@@ -1,23 +1,28 @@
 import { BaseAssembler } from '../../shared/infrastructure/base-assembler';
 import { Profile } from '../domain/model/profile.entity';
-import { ProfileRole } from '../domain/model/profile-role';
-import { ProfileResource, ProfilesResponse } from './profile-response';
+import {
+  CreateProfileRequest,
+  ProfileResource,
+  ProfilesResponse,
+  UpdateProfileRequest,
+} from './profile-response';
 
 export class ProfileAssembler implements BaseAssembler<Profile, ProfileResource, ProfilesResponse> {
-  toEntityFromResource(resource: ProfileResource): Profile {
-    const role = resource.role === 'AGENCY_OWNER' ? ProfileRole.AGENCY : resource.role;
-
-    if (!Object.values(ProfileRole).includes(role)) {
-      throw new Error(`Unsupported profile role: ${resource.role}`);
+  private parseId(value: number | string, field: string): number {
+    const id = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+      throw new Error(`Invalid identifier in field ${field}.`);
     }
+    return id;
+  }
 
+  toEntityFromResource(resource: ProfileResource): Profile {
     return new Profile({
-      id: resource.id,
-      userId: resource.userId === undefined ? resource.id : Number(resource.userId),
-      firstName: resource.firstName,
-      lastName: resource.lastName,
-      email: resource.email,
-      role,
+      id: this.parseId(resource.id, 'id'),
+      firstName: String(resource.firstName ?? ''),
+      lastName: String(resource.lastName ?? ''),
+      email: String(resource.email ?? ''),
+      userId: this.parseId(resource.userId, 'userId'),
     });
   }
 
@@ -27,11 +32,28 @@ export class ProfileAssembler implements BaseAssembler<Profile, ProfileResource,
       firstName: entity.firstName,
       lastName: entity.lastName,
       email: entity.email,
-      role: entity.role === ProfileRole.AGENCY ? 'AGENCY_OWNER' : entity.role,
+      userId: entity.userId,
+    };
+  }
+
+  toCreateRequest(entity: Profile): CreateProfileRequest {
+    return {
+      firstName: entity.firstName,
+      lastName: entity.lastName,
+      email: entity.email,
+      userId: entity.userId,
+    };
+  }
+
+  toUpdateRequest(entity: Profile): UpdateProfileRequest {
+    return {
+      firstName: entity.firstName,
+      lastName: entity.lastName,
+      email: entity.email,
     };
   }
 
   toEntitiesFromResponse(response: ProfilesResponse): Profile[] {
-    return response.users.map((resource) => this.toEntityFromResource(resource));
+    return response.profiles.map((resource) => this.toEntityFromResource(resource));
   }
 }

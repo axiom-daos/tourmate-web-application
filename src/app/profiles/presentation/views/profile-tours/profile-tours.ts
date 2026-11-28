@@ -1,16 +1,17 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { EMPTY, catchError, finalize, switchMap, throwError } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { IamStore } from '../../../../iam/application/iam.store';
+import { UserRole } from '../../../../iam/domain/model/value-object/user-role';
+import { TourAssignment } from '../../../application/assigned-tour';
 import { ProfileToursStore } from '../../../application/profile-tours.store';
 import { ProfilesStore } from '../../../application/profiles.store';
-import { TourAssignment } from '../../../application/assigned-tour';
 import { Profile } from '../../../domain/model/profile.entity';
-import { ProfileRole } from '../../../domain/model/profile-role';
 
 @Component({
   selector: 'app-profile-tours',
@@ -26,6 +27,7 @@ export class ProfileTours {
   readonly error = this.store.error;
 
   #profilesStore = inject(ProfilesStore);
+  #iamStore = inject(IamStore);
   #route = inject(ActivatedRoute);
   #translate = inject(TranslateService);
   #destroyRef = inject(DestroyRef);
@@ -34,6 +36,13 @@ export class ProfileTours {
   readonly loadingProfile = signal(true);
   readonly profileNotFound = signal(false);
   readonly profileLoadError = signal(false);
+
+  readonly currentProfileRole = computed<UserRole>(() => {
+    const p = this.profile();
+    if (!p) return UserRole.TOURIST;
+    const user = this.#iamStore.users().find((candidate) => Number(candidate.id) === Number(p.userId));
+    return user?.role ?? UserRole.TOURIST;
+  });
 
   constructor() {
     this.loadProfileAndTours();
@@ -75,7 +84,7 @@ export class ProfileTours {
       .subscribe();
   }
 
-  roleLabel(role: ProfileRole): string {
+  roleLabel(role: UserRole): string {
     return this.#translate.instant(`profiles.roles.${role.toLocaleLowerCase()}`);
   }
 

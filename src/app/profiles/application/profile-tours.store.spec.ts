@@ -3,6 +3,8 @@ import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { Agency } from '../../iam/domain/model/agency.entity';
 import { TourGuide } from '../../iam/domain/model/tour-guide.entity';
+import { User } from '../../iam/domain/model/user.entity';
+import { UserRole } from '../../iam/domain/model/value-object/user-role';
 import { IamApi } from '../../iam/infrastructure/iam-api';
 import { Price } from '../../tour-management/domain/model/price.entity';
 import { Tour } from '../../tour-management/domain/model/tour.entity';
@@ -13,7 +15,6 @@ import { ActiveTour } from '../../tour-monitoring/domain/model/active-tour.entit
 import { Participant } from '../../tour-monitoring/domain/model/participant.entity';
 import { TourMonitoringApi } from '../../tour-monitoring/infrastructure/tour-monitoring-api';
 import { Profile } from '../domain/model/profile.entity';
-import { ProfileRole } from '../domain/model/profile-role';
 import { ProfileToursStore } from './profile-tours.store';
 import { identifiersMatch } from './assigned-tour';
 
@@ -69,6 +70,7 @@ describe('ProfileToursStore', () => {
   ];
 
   function createStore(options: {
+    userRole?: UserRole;
     agencies?: Agency[];
     guides?: TourGuide[];
     activeTours?: ActiveTour[];
@@ -81,6 +83,14 @@ describe('ProfileToursStore', () => {
         {
           provide: IamApi,
           useValue: {
+            getUser: (id: number) =>
+              of(
+                new User({
+                  id,
+                  username: `user.${id}`,
+                  roles: [options.userRole ?? UserRole.TOURIST],
+                }),
+              ),
             getAgencies: () => of(options.agencies ?? []),
             getTourGuides: () => of(options.guides ?? []),
           },
@@ -105,8 +115,9 @@ describe('ProfileToursStore', () => {
     return TestBed.inject(ProfileToursStore);
   }
 
-  it('resolves agency tours through the profile owner association', () => {
+  it('resolves agency tours through the profile userId owner association', () => {
     const store = createStore({
+      userRole: UserRole.AGENCY_OWNER,
       agencies: [
         new Agency({
           id: 10,
@@ -126,7 +137,6 @@ describe('ProfileToursStore', () => {
       firstName: 'Agency',
       lastName: 'Owner',
       email: 'agency@example.com',
-      role: ProfileRole.AGENCY,
     });
 
     let result: ReturnType<typeof store.tours> = [];
@@ -139,6 +149,7 @@ describe('ProfileToursStore', () => {
 
   it('resolves guide tours from active assignments only', () => {
     const store = createStore({
+      userRole: UserRole.GUIDE,
       guides: [
         new TourGuide({
           id: 7,
@@ -167,7 +178,6 @@ describe('ProfileToursStore', () => {
       firstName: 'Tour',
       lastName: 'Guide',
       email: 'guide@example.com',
-      role: ProfileRole.GUIDE,
     });
 
     let result: ReturnType<typeof store.tours> = [];
@@ -179,6 +189,7 @@ describe('ProfileToursStore', () => {
 
   it('resolves tourist tours through participant and schedule associations', () => {
     const store = createStore({
+      userRole: UserRole.TOURIST,
       participants: [
         new Participant({
           id: 20,
@@ -194,7 +205,6 @@ describe('ProfileToursStore', () => {
       firstName: 'Travel',
       lastName: 'Guest',
       email: 'tourist@example.com',
-      role: ProfileRole.TOURIST,
     });
 
     let result: ReturnType<typeof store.tours> = [];
@@ -219,14 +229,15 @@ describe('ProfileToursStore', () => {
       }),
     });
     const store = createStore({
+      userRole: UserRole.ADMIN,
       tours: [...tours, unscheduledTour],
     });
     const profile = new Profile({
       id: 1,
+      userId: 1,
       firstName: 'Platform',
       lastName: 'Admin',
       email: 'admin@example.com',
-      role: ProfileRole.ADMIN,
     });
 
     let result: ReturnType<typeof store.tours> = [];

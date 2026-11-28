@@ -6,16 +6,18 @@ import {
   finalize,
   forkJoin,
   map,
+  of,
+  switchMap,
   tap,
   throwError,
 } from 'rxjs';
+import { UserRole } from '../../iam/domain/model/value-object/user-role';
 import { IamApi } from '../../iam/infrastructure/iam-api';
 import { Tour } from '../../tour-management/domain/model/tour.entity';
 import { TourSchedule } from '../../tour-management/domain/model/tour-schedule.entity';
 import { TourManagementApi } from '../../tour-management/infrastructure/tour-management-api';
 import { TourMonitoringApi } from '../../tour-monitoring/infrastructure/tour-monitoring-api';
 import { Profile } from '../domain/model/profile.entity';
-import { ProfileRole } from '../domain/model/profile-role';
 import {
   AssignedTour,
   AssignedTourSchedule,
@@ -36,16 +38,26 @@ export class ProfileToursStore {
   readonly loading = this.#loadingSignal.asReadonly();
   readonly error = this.#errorSignal.asReadonly();
 
-  loadForProfile(profile: Profile): Observable<AssignedTour[]> {
+  loadForProfile(profile: Profile, explicitRole?: UserRole): Observable<AssignedTour[]> {
     return defer(() => {
       this.#loadingSignal.set(true);
       this.#errorSignal.set(null);
       this.#toursSignal.set([]);
 
-      return this.#loadAssignment(profile).pipe(
+      const role$: Observable<UserRole> = explicitRole
+        ? of(explicitRole)
+        : this.#iamApi.getUser(profile.userId).pipe(
+            map((user) => user.role),
+            catchError(() => of(UserRole.TOURIST)),
+          );
+
+      return role$.pipe(
+        switchMap((role) => this.#loadAssignment(profile, role)),
         tap((tours) => this.#toursSignal.set(tours)),
         catchError((error: unknown) => {
-          this.#errorSignal.set(error instanceof Error ? error.message : 'Failed to load assigned tours');
+          this.#errorSignal.set(
+            error instanceof Error ? error.message : 'Failed to load assigned tours',
+          );
           return throwError(() => error);
         }),
         finalize(() => this.#loadingSignal.set(false)),
@@ -53,19 +65,27 @@ export class ProfileToursStore {
     });
   }
 
-  #loadAssignment(profile: Profile): Observable<AssignedTour[]> {
-    switch (profile.role) {
-      case ProfileRole.ADMIN:
+  #loadAssignment(profile: Profile, role: UserRole): Observable<AssignedTour[]> {
+    switch (role) {
+      case UserRole.ADMIN:
         return forkJoin({
           tours: this.#tourManagementApi.getTours(),
           schedules: this.#tourManagementApi.getTourSchedules(),
         }).pipe(
           map(({ tours, schedules }) =>
-            this.#buildAssignments(tours, schedules, 'admin', () => true, () => true, new Map(), true),
+            this.#buildAssignments(
+              tours,
+              schedules,
+              'admin',
+              () => true,
+              () => true,
+              new Map(),
+              true,
+            ),
           ),
         );
 
-      case ProfileRole.AGENCY:
+      case UserRole.AGENCY_OWNER:
         return forkJoin({
           agencies: this.#iamApi.getAgencies(),
           tours: this.#tourManagementApi.getTours(),
@@ -89,7 +109,7 @@ export class ProfileToursStore {
           }),
         );
 
-      case ProfileRole.GUIDE:
+      case UserRole.GUIDE:
         return forkJoin({
           guides: this.#iamApi.getTourGuides(),
           activeTours: this.#tourMonitoringApi.getActiveTours(),
@@ -124,7 +144,7 @@ export class ProfileToursStore {
           }),
         );
 
-      case ProfileRole.TOURIST:
+      case UserRole.TOURIST:
         return forkJoin({
           participants: this.#tourMonitoringApi.getParticipants(),
           tours: this.#tourManagementApi.getTours(),
@@ -133,7 +153,13 @@ export class ProfileToursStore {
           map(({ participants, tours, schedules }) => {
             const scheduleIds = new Set(
               participants
-                .filter((participant) => identifiersMatch(participant.userId, profile.userId))
+                .filter(
+                  (participant) =>
+                    identifiersMatch(
+                      (participant as unknown as { profileId?: number }).profileId,
+                      profile.id,
+                    ) || identifiersMatch(participant.userId, profile.userId),
+                )
                 .map((participant) => Number(participant.tourScheduleId)),
             );
 

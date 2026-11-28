@@ -1,8 +1,26 @@
-<section class="profile-page">
+<section class="profile-page" [attr.aria-busy]="loading()">
   <header class="page-heading">
-    <p class="eyebrow">{{ 'profiles.eyebrow' | translate }}</p>
-    <h1>{{ 'profiles.page_title' | translate }}</h1>
-    <p>{{ 'profiles.page_description' | translate }}</p>
+    <div class="heading-row">
+      <div class="heading-copy">
+        <p class="eyebrow">{{ 'profiles.eyebrow' | translate }}</p>
+        <h1>{{ 'profiles.page_title' | translate }}</h1>
+        <p>{{ 'profiles.page_description' | translate }}</p>
+      </div>
+      <div class="heading-actions">
+        <a mat-stroked-button class="btn-secondary" routerLink="/iam/reset-password">
+          <mat-icon aria-hidden="true">lock_reset</mat-icon>
+          <span>{{ 'iam.go_to_reset_password' | translate }}</span>
+        </a>
+        <a mat-stroked-button class="btn-secondary" routerLink="/iam/sign-up">
+          <mat-icon aria-hidden="true">person_add</mat-icon>
+          <span>{{ 'iam.create_account_btn' | translate }}</span>
+        </a>
+        <button mat-flat-button type="button" class="btn-primary" (click)="openCreateForm()">
+          <mat-icon aria-hidden="true">badge</mat-icon>
+          <span>{{ 'profiles.new_profile' | translate }}</span>
+        </button>
+      </div>
+    </div>
   </header>
 
   <section class="profile-picker" [attr.aria-label]="'profiles.profile_selector' | translate">
@@ -17,18 +35,115 @@
       id="profile-select"
       [value]="selectedProfile()?.id ?? ''"
       [disabled]="loading() || profiles().length === 0"
-      [attr.aria-describedby]="'profile-select-help'"
+      aria-describedby="profile-select-help"
       (change)="selectProfileFromEvent($event)"
     >
       <option value="">{{ 'profiles.select_placeholder' | translate }}</option>
       @for (profile of profiles(); track profile.id) {
-        <option [value]="profile.id">{{ profile.fullName }} · {{ roleLabel(profile.role) }}</option>
+        <option [value]="profile.id">
+          {{ profile.fullName }} · {{ roleLabel(roleForProfile(profile)) }}
+        </option>
       }
     </select>
   </section>
 
+  @if (formMode() !== 'none') {
+    <section class="profile-form-card" aria-labelledby="profile-form-heading">
+      <h2 id="profile-form-heading">
+        {{
+          (formMode() === 'create' ? 'profiles.create_title' : 'profiles.edit_title') | translate
+        }}
+      </h2>
+
+      <form class="profile-form" [formGroup]="profileForm" (ngSubmit)="submitForm()" novalidate>
+        <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'profiles.first_name' | translate }}</mat-label>
+            <input matInput formControlName="firstName" autocomplete="given-name" required />
+            @if (profileForm.controls.firstName.touched && profileForm.controls.firstName.invalid) {
+              <mat-error>{{ 'profiles.first_name_required' | translate }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'profiles.last_name' | translate }}</mat-label>
+            <input matInput formControlName="lastName" autocomplete="family-name" required />
+            @if (profileForm.controls.lastName.touched && profileForm.controls.lastName.invalid) {
+              <mat-error>{{ 'profiles.last_name_required' | translate }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'profiles.email' | translate }}</mat-label>
+            <input matInput type="email" formControlName="email" autocomplete="email" required />
+            @if (profileForm.controls.email.touched && profileForm.controls.email.invalid) {
+              <mat-error>{{ 'profiles.email_invalid' | translate }}</mat-error>
+            }
+          </mat-form-field>
+
+          @if (formMode() === 'create') {
+            @if (availableIamUsers().length > 0) {
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'profiles.associated_user' | translate }}</mat-label>
+                <mat-select formControlName="userId" required>
+                  @for (user of availableIamUsers(); track user.id) {
+                    <mat-option [value]="user.id">
+                      {{ user.username }} (#{{ user.id }})
+                    </mat-option>
+                  }
+                </mat-select>
+                @if (profileForm.controls.userId.touched && profileForm.controls.userId.invalid) {
+                  <mat-error>{{ 'profiles.user_id_required' | translate }}</mat-error>
+                }
+              </mat-form-field>
+            } @else {
+              <mat-form-field appearance="outline">
+                <mat-label>{{ 'profiles.user_id_label' | translate }}</mat-label>
+                <input matInput type="number" min="1" formControlName="userId" required />
+                @if (profileForm.controls.userId.touched && profileForm.controls.userId.invalid) {
+                  <mat-error>{{ 'profiles.user_id_required' | translate }}</mat-error>
+                }
+              </mat-form-field>
+            }
+          }
+        </div>
+
+        @if (formError()) {
+          <p class="refresh-warning" role="alert">{{ formError() }}</p>
+        }
+
+        <div class="form-actions">
+          <button
+            mat-stroked-button
+            type="button"
+            class="btn-secondary"
+            (click)="cancelForm()"
+            [disabled]="saving()"
+          >
+            {{ 'common.cancel' | translate }}
+          </button>
+          <button
+            mat-flat-button
+            type="submit"
+            class="btn-primary"
+            [disabled]="profileForm.invalid || saving()"
+          >
+            {{
+              (saving()
+                ? 'common.loading'
+                : formMode() === 'create'
+                  ? 'profiles.save_create'
+                  : 'profiles.save_changes'
+              ) | translate
+            }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
   @if (loading() && profiles().length === 0) {
-    <div class="state-panel" role="status">
+    <div class="state-panel" role="status" aria-live="polite">
       <mat-spinner diameter="28" [attr.aria-label]="'common.loading' | translate" />
       <span>{{ 'common.loading' | translate }}</span>
     </div>
@@ -38,11 +153,11 @@
       <p>{{ 'profiles.load_error' | translate }}</p>
       <button type="button" class="retry-button" (click)="loadProfiles()">
         <mat-icon aria-hidden="true">refresh</mat-icon>
-        {{ 'profiles.retry' | translate }}
+        <span>{{ 'profiles.retry' | translate }}</span>
       </button>
     </div>
   } @else if (profiles().length === 0) {
-    <div class="state-panel empty-panel" role="status">
+    <div class="state-panel empty-panel" role="status" aria-live="polite">
       <mat-icon aria-hidden="true">person_off</mat-icon>
       <h2>{{ 'profiles.no_profiles_title' | translate }}</h2>
       <p>{{ 'profiles.no_profiles_description' | translate }}</p>
@@ -60,10 +175,36 @@
           <div class="identity-copy">
             <p class="identity-label">{{ 'profiles.account_profile' | translate }}</p>
             <h2>{{ profile.fullName }}</h2>
-            <span class="role-badge" [class]="'role-badge role-' + profile.role.toLowerCase()">
+            <span
+              class="role-badge"
+              [class]="'role-badge role-' + roleForProfile(profile).toLowerCase()"
+            >
               <mat-icon aria-hidden="true">verified_user</mat-icon>
-              {{ roleLabel(profile.role) }}
+              <span>{{ roleLabel(roleForProfile(profile)) }}</span>
             </span>
+          </div>
+          <div class="card-actions">
+            <button
+              mat-stroked-button
+              type="button"
+              class="btn-secondary"
+              [attr.aria-label]="'profiles.edit_aria' | translate: { name: profile.fullName }"
+              (click)="openEditForm(profile)"
+            >
+              <mat-icon aria-hidden="true">edit</mat-icon>
+              <span>{{ 'profiles.edit_btn' | translate }}</span>
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              class="btn-danger"
+              [attr.aria-label]="'profiles.delete_aria' | translate: { name: profile.fullName }"
+              (click)="deleteSelectedProfile(profile)"
+              [disabled]="saving()"
+            >
+              <mat-icon aria-hidden="true">delete</mat-icon>
+              <span>{{ 'profiles.delete_btn' | translate }}</span>
+            </button>
           </div>
         </div>
 
@@ -73,23 +214,35 @@
             <div class="detail-row">
               <dt>
                 <mat-icon aria-hidden="true">mail</mat-icon>
-                {{ 'profiles.email' | translate }}
+                <span>{{ 'profiles.email' | translate }}</span>
               </dt>
               <dd><a [href]="'mailto:' + profile.email">{{ profile.email }}</a></dd>
             </div>
             <div class="detail-row">
               <dt>
                 <mat-icon aria-hidden="true">badge</mat-icon>
-                {{ 'profiles.profile_id_label' | translate }}
+                <span>{{ 'profiles.profile_id_label' | translate }}</span>
               </dt>
               <dd>#{{ profile.id }}</dd>
             </div>
             <div class="detail-row">
               <dt>
-                <mat-icon aria-hidden="true">shield_person</mat-icon>
-                {{ 'profiles.role' | translate }}
+                <mat-icon aria-hidden="true">person</mat-icon>
+                <span>{{ 'profiles.user_id_label' | translate }}</span>
               </dt>
-              <dd>{{ roleLabel(profile.role) }}</dd>
+              <dd>
+                #{{ profile.userId }}
+                @if (userForProfile(profile); as linkedUser) {
+                  <span> · &#64;{{ linkedUser.username }}</span>
+                }
+              </dd>
+            </div>
+            <div class="detail-row">
+              <dt>
+                <mat-icon aria-hidden="true">shield_person</mat-icon>
+                <span>{{ 'profiles.role' | translate }}</span>
+              </dt>
+              <dd>{{ roleLabel(roleForProfile(profile)) }}</dd>
             </div>
           </dl>
         </section>
@@ -109,15 +262,10 @@
       </div>
     </article>
   } @else {
-    <div class="state-panel empty-panel selection-panel" role="status">
+    <div class="state-panel empty-panel selection-panel" role="status" aria-live="polite">
       <mat-icon aria-hidden="true">account_circle</mat-icon>
       <h2>{{ 'profiles.choose_profile_title' | translate }}</h2>
       <p>{{ 'profiles.choose_profile_description' | translate }}</p>
     </div>
   }
-
-  <p class="provisional-note">
-    <mat-icon aria-hidden="true">info</mat-icon>
-    {{ 'profiles.provisional_notice' | translate }}
-  </p>
 </section>

@@ -1,52 +1,68 @@
 import { BaseEntity } from '../../../shared/domain/model/base-entity';
-import { ProfileRole } from './profile-role';
 
+/**
+ * Profile aggregate root in the Profiles bounded context.
+ * Mirrors backend ProfileResource (`id`, `firstName`, `lastName`, `email`, `userId`).
+ */
 export class Profile implements BaseEntity {
   #id: number;
-  #userId: number;
   #firstName: string;
   #lastName: string;
   #email: string;
-  #role: ProfileRole;
+  #userId: number;
 
   constructor(profile: {
     id: number;
-    userId?: number | string;
     firstName: string;
     lastName: string;
     email: string;
-    role: ProfileRole;
+    userId: number | string;
   }) {
     this.#id = Number(profile.id);
-    this.#userId = Number(profile.userId ?? profile.id);
     this.#firstName = profile.firstName.trim();
     this.#lastName = profile.lastName.trim();
     this.#email = profile.email.trim().toLowerCase();
-    this.#role = profile.role;
+    this.#userId = Number(profile.userId);
   }
 
   get id(): number {
     return this.#id;
   }
 
-  get userId(): number {
-    return this.#userId;
+  set id(value: number) {
+    this.#id = Number(value);
   }
 
   get firstName(): string {
     return this.#firstName;
   }
 
+  set firstName(value: string) {
+    this.#firstName = value.trim();
+  }
+
   get lastName(): string {
     return this.#lastName;
+  }
+
+  set lastName(value: string) {
+    this.#lastName = value.trim();
   }
 
   get email(): string {
     return this.#email;
   }
 
-  get role(): ProfileRole {
-    return this.#role;
+  set email(value: string) {
+    this.#email = value.trim().toLowerCase();
+  }
+
+  get userId(): number {
+    return this.#userId;
+  }
+
+  set userId(value: number) {
+    this.#userId = Number(value);
   }
 
   get fullName(): string {

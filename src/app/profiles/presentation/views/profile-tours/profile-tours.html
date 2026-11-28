@@ -1,15 +1,15 @@
-<section class="assigned-tours-page">
+<section class="assigned-tours-page" [attr.aria-busy]="loadingProfile() || loadingTours()">
   <a
     class="back-link"
     [routerLink]="['/profiles']"
     [queryParams]="profile() ? { profileId: profile()?.id } : null"
   >
     <mat-icon aria-hidden="true">arrow_back</mat-icon>
-    {{ 'profiles.tours.back_to_profile' | translate }}
+    <span>{{ 'profiles.tours.back_to_profile' | translate }}</span>
   </a>
 
   @if (loadingProfile() || loadingTours()) {
-    <div class="state-panel" role="status">
+    <div class="state-panel" role="status" aria-live="polite">
       <mat-spinner diameter="28" [attr.aria-label]="'common.loading' | translate" />
       <span>{{ 'common.loading' | translate }}</span>
     </div>
@@ -28,7 +28,7 @@
       <p>{{ 'profiles.load_error' | translate }}</p>
       <button type="button" class="retry-button" (click)="loadProfileAndTours()">
         <mat-icon aria-hidden="true">refresh</mat-icon>
-        {{ 'profiles.tours.retry' | translate }}
+        <span>{{ 'profiles.tours.retry' | translate }}</span>
       </button>
     </div>
   } @else if (error()) {
@@ -38,7 +38,7 @@
       <p>{{ 'profiles.tours.load_error' | translate }}</p>
       <button type="button" class="retry-button" (click)="loadProfileAndTours()">
         <mat-icon aria-hidden="true">refresh</mat-icon>
-        {{ 'profiles.tours.retry' | translate }}
+        <span>{{ 'profiles.tours.retry' | translate }}</span>
       </button>
     </div>
   } @else if (profile(); as currentProfile) {
@@ -48,11 +48,17 @@
       <p>
         {{ 'profiles.tours.subtitle' | translate: { name: currentProfile.fullName } }}
       </p>
-      <span class="role-badge">{{ roleLabel(currentProfile.role) }}</span>
+      <span
+        class="role-badge"
+        [class]="'role-badge role-' + currentProfileRole().toLowerCase()"
+      >
+        <mat-icon aria-hidden="true">verified_user</mat-icon>
+        <span>{{ roleLabel(currentProfileRole()) }}</span>
+      </span>
     </header>
 
     @if (tours().length === 0) {
-      <section class="state-panel empty-panel" role="status">
+      <section class="state-panel empty-panel" role="status" aria-live="polite">
         <mat-icon aria-hidden="true">hiking</mat-icon>
         <h2>{{ 'profiles.tours.empty_title' | translate }}</h2>
         <p>{{ 'profiles.tours.empty_description' | translate }}</p>
@@ -79,25 +85,45 @@
 
             <dl class="tour-details">
               <div>
-                <dt><mat-icon aria-hidden="true">schedule</mat-icon>{{ 'profiles.tours.duration' | translate }}</dt>
+                <dt>
+                  <mat-icon aria-hidden="true">schedule</mat-icon>
+                  <span>{{ 'profiles.tours.duration' | translate }}</span>
+                </dt>
                 <dd>{{ assignment.tour.details.duration }}</dd>
               </div>
               <div>
-                <dt><mat-icon aria-hidden="true">terrain</mat-icon>{{ 'profiles.tours.difficulty_label' | translate }}</dt>
+                <dt>
+                  <mat-icon aria-hidden="true">terrain</mat-icon>
+                  <span>{{ 'profiles.tours.difficulty_label' | translate }}</span>
+                </dt>
                 <dd>{{ difficultyLabel(assignment.tour.details.difficulty) }}</dd>
               </div>
               <div>
-                <dt><mat-icon aria-hidden="true">payments</mat-icon>{{ 'profiles.tours.price' | translate }}</dt>
-                <dd>{{ assignment.tour.details.price.amount | currency: assignment.tour.details.price.currency }}</dd>
+                <dt>
+                  <mat-icon aria-hidden="true">payments</mat-icon>
+                  <span>{{ 'profiles.tours.price' | translate }}</span>
+                </dt>
+                <dd>
+                  {{
+                    assignment.tour.details.price.amount
+                      | currency: assignment.tour.details.price.currency
+                  }}
+                </dd>
               </div>
               <div>
-                <dt><mat-icon aria-hidden="true">flag</mat-icon>{{ 'profiles.tours.tour_status' | translate }}</dt>
+                <dt>
+                  <mat-icon aria-hidden="true">flag</mat-icon>
+                  <span>{{ 'profiles.tours.tour_status' | translate }}</span>
+                </dt>
                 <dd>{{ statusLabel(assignment.tour.status) }}</dd>
               </div>
             </dl>
 
             @if (assignment.schedules.length > 0) {
-              <section class="schedule-section" [attr.aria-label]="'profiles.tours.departures' | translate">
+              <section
+                class="schedule-section"
+                [attr.aria-label]="'profiles.tours.departures' | translate"
+              >
                 <h3>{{ 'profiles.tours.departures' | translate }}</h3>
                 <div class="schedule-list">
                   @for (item of assignment.schedules; track item.schedule.id) {
@@ -111,7 +137,9 @@
                         </time>
                       </div>
                       <div>
-                        <span class="schedule-label">{{ 'profiles.tours.capacity' | translate }}</span>
+                        <span class="schedule-label">
+                          {{ 'profiles.tours.capacity' | translate }}
+                        </span>
                         <span>{{ item.schedule.maxCapacity }}</span>
                       </div>
                       <span class="status-chip">
