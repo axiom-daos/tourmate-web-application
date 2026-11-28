@@ -1,8 +1,5 @@
 export type SafetyAlertType =
-  | 'ROUTE_DEVIATION'
-  | 'COMMUNICATION_LOST'
-  | 'HEALTH_CRITICAL'
-  | 'INCIDENT';
+  'ROUTE_DEVIATION' | 'COMMUNICATION_LOST' | 'HEALTH_CRITICAL' | 'INCIDENT';
 
 export type SafetyAlertSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
@@ -14,6 +11,7 @@ export interface LocationReport {
   latitude: number;
   longitude: number;
   recordedAt: string;
+  distanceFromRouteMeters?: number;
   expectedLatitude?: number;
   expectedLongitude?: number;
 }
@@ -26,7 +24,7 @@ export interface SafetyAlert {
   type: SafetyAlertType;
   severity: SafetyAlertSeverity;
   message: string;
-  createdAt: string;
+  createdAt?: string;
   status: 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED';
   sourceRecordId?: string | number;
 }
@@ -36,12 +34,13 @@ export interface TelemetryRecord {
   incidentId?: number;
   expeditionId: number;
   touristId: number;
-  wearableId: string;
+  wearableId?: string;
   heartRate: number;
   bloodOxygen: number;
-  batteryLevel: number;
+  batteryLevel?: number;
   connectivity: 'CONNECTED' | 'DISCONNECTED';
   recordedAt: string;
+  distanceFromRouteMeters?: number;
 }
 
 export interface WearableRecord {
