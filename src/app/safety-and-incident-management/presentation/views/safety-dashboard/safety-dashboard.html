@@ -5,12 +5,15 @@
     <p>{{ 'incidents.safety.dashboard_description' | translate }}</p>
   </div>
   <div class="actions">
+    <span class="role-badge">{{ roleContext.capabilities().label }}</span>
     <button type="button" class="secondary-button" (click)="store.refresh()">
       {{ 'incidents.safety.refresh' | translate }}
     </button>
-    <button type="button" class="primary-button" (click)="exportReport()">
-      {{ 'incidents.safety.export_report' | translate }}
-    </button>
+    @if (roleContext.canExportCsv()) {
+      <button type="button" class="primary-button" (click)="exportReport()">
+        {{ 'incidents.safety.export_report' | translate }}
+      </button>
+    }
     <a class="secondary-button" routerLink="/safety-and-incident-management/incidents">
       {{ 'incidents.safety.manage_incidents' | translate }}
     </a>
@@ -28,7 +31,7 @@
   <label>
     {{ 'incidents.safety.select_incident' | translate }}
     <details class="select-dropdown incident-dropdown" #incidentDropdown>
-      <summary [class.is-disabled]="!incidentStore.incidents().length">
+      <summary [class.is-disabled]="!incidentStore.visibleIncidents().length">
         @if (selectedIncident(); as currentIncident) {
           <span class="selected-incident">
             <span class="option-id">#{{ currentIncident.id }}</span>
@@ -45,9 +48,9 @@
         }
         <span class="dropdown-chevron" aria-hidden="true"></span>
       </summary>
-      @if (incidentStore.incidents().length) {
+      @if (incidentStore.visibleIncidents().length) {
         <div class="select-menu incident-menu" role="list">
-          @for (incident of incidentStore.incidents(); track incident.id) {
+          @for (incident of incidentStore.visibleIncidents(); track incident.id) {
             <button
               type="button"
               class="select-option incident-option"
@@ -111,24 +114,31 @@
   }
 </section>
 
+@if (roleContext.canViewMonitoringSummary()) {
 <section class="summary-grid" [attr.aria-label]="'incidents.safety.dashboard_title' | translate">
   <article class="summary-card">
     <span>{{ 'incidents.safety.locations' | translate }}</span>
-    <strong>{{ incidentLocations().length }}</strong>
+    <strong>{{ store.summary()?.locations?.length ?? incidentLocations().length }}</strong>
   </article>
   <article class="summary-card">
     <span>{{ 'incidents.safety.active_alerts' | translate }}</span>
-    <strong>{{ activeIncidentAlertCount() }}</strong>
+    <strong>
+      {{
+        store.summary()?.alerts
+          ?.filter((alert) => alert.status === 'ACTIVE')?.length ?? activeIncidentAlertCount()
+      }}
+    </strong>
   </article>
   <article class="summary-card">
     <span>{{ 'incidents.safety.participants_monitored' | translate }}</span>
-    <strong>{{ incidentTelemetry().length }}</strong>
+    <strong>{{ store.summary()?.telemetry?.length ?? incidentTelemetry().length }}</strong>
   </article>
   <article class="summary-card">
     <span>{{ 'incidents.safety.registered_wearables' | translate }}</span>
-    <strong>{{ incidentWearables().length }}</strong>
+    <strong>{{ store.summary()?.wearables?.length ?? incidentWearables().length }}</strong>
   </article>
 </section>
+}
 
 <div class="monitoring-grid">
   <section class="data-card">
@@ -220,9 +230,11 @@
               <td>{{ location.longitude }}</td>
               <td>{{ location.recordedAt | date: 'medium' }}</td>
               <td>
-                <button type="button" class="secondary-button" (click)="editLocation(location)">
-                  {{ 'incidents.edit' | translate }}
-                </button>
+                @if (roleContext.capabilities().canEditIncident) {
+                  <button type="button" class="secondary-button" (click)="editLocation(location)">
+                    {{ 'incidents.edit' | translate }}
+                  </button>
+                }
               </td>
             </tr>
           } @empty {
@@ -265,10 +277,16 @@
               }}</span>
             </small>
           </div>
-          @if (alert.status === 'ACTIVE') {
-            <button type="button" class="secondary-button" (click)="acknowledge(alert)">
-              {{ 'incidents.safety.acknowledge' | translate }}
-            </button>
+          @if (roleContext.canManageAlerts()) {
+            @if (alert.status === 'ACTIVE') {
+              <button type="button" class="secondary-button" (click)="acknowledge(alert)">
+                {{ 'incidents.safety.acknowledge' | translate }}
+              </button>
+            } @else if (alert.status === 'ACKNOWLEDGED' && alert.type !== 'INCIDENT') {
+              <button type="button" class="secondary-button" (click)="resolveAlert(alert)">
+                {{ 'incidents.safety.resolve_alert' | translate }}
+              </button>
+            }
           }
         </article>
       } @empty {
@@ -285,31 +303,6 @@
       </div>
     </header>
     <form class="record-form" (ngSubmit)="submitTelemetry()">
-      <label>
-        {{ 'incidents.safety.device_id' | translate }}
-        <details class="select-dropdown form-dropdown" #telemetryDeviceDropdown>
-          <summary>
-            <span>{{ telemetry.wearableId || ('incidents.safety.choose_device' | translate) }}</span>
-            <span class="dropdown-chevron" aria-hidden="true"></span>
-          </summary>
-          @if (incidentWearables().length) {
-            <div class="select-menu" role="list">
-              @for (wearable of incidentWearables(); track wearable.id) {
-                <button
-                  type="button"
-                  class="select-option device-option"
-                  [class.is-selected]="telemetry.wearableId === wearable.deviceId"
-                  (click)="telemetry.wearableId = wearable.deviceId; telemetryDeviceDropdown.open = false"
-                >
-                  <span class="device-indicator" [class.is-disconnected]="wearable.connectivity === 'DISCONNECTED'"></span>
-                  <span>{{ wearable.deviceId }}</span>
-                  <small>{{ wearable.batteryLevel }}%</small>
-                </button>
-              }
-            </div>
-          }
-        </details>
-      </label>
       <label>
         {{ 'incidents.safety.heart_rate' | translate }}
         <input
@@ -330,17 +323,6 @@
           max="100"
           required
           [(ngModel)]="telemetry.bloodOxygen"
-        />
-      </label>
-      <label>
-        {{ 'incidents.safety.battery' | translate }} (%)
-        <input
-          type="number"
-          name="batteryLevel"
-          min="0"
-          max="100"
-          required
-          [(ngModel)]="telemetry.batteryLevel"
         />
       </label>
       <label>
@@ -377,13 +359,8 @@
           </div>
         </details>
       </label>
-      <button type="submit" class="primary-button" [disabled]="!selectedIncident() || !telemetry.wearableId">
-        {{
-          (telemetry.id === null
-            ? 'incidents.safety.ingest_telemetry'
-            : 'incidents.safety.update_telemetry'
-          ) | translate
-        }}
+      <button type="submit" class="primary-button" [disabled]="!selectedIncident()">
+        {{ 'incidents.safety.ingest_telemetry' | translate }}
       </button>
     </form>
 
@@ -400,11 +377,6 @@
               >{{ record.recordedAt | date: 'medium' }} ·
               {{ record.connectivity | lowercase }}</small
             >
-          </div>
-          <div class="record-actions">
-            <button type="button" class="secondary-button" (click)="editTelemetry(record)">
-              {{ 'incidents.edit' | translate }}
-            </button>
           </div>
         </article>
       } @empty {
@@ -470,12 +442,7 @@
         </details>
       </label>
       <button type="submit" class="primary-button" [disabled]="!selectedIncident()">
-        {{
-          (wearable.id === null
-            ? 'incidents.safety.link_wearable'
-            : 'incidents.safety.update_device'
-          ) | translate
-        }}
+        {{ 'incidents.safety.link_wearable' | translate }}
       </button>
     </form>
     <div class="record-list">
@@ -496,12 +463,11 @@
             >
           </div>
           <div class="record-actions">
-            <button type="button" class="secondary-button" (click)="editWearable(wearable)">
-              {{ 'incidents.edit' | translate }}
-            </button>
-            <button type="button" class="secondary-button" (click)="unlink(wearable)">
-              {{ 'incidents.safety.unlink_wearable' | translate }}
-            </button>
+            @if (roleContext.canDeleteIncident()) {
+              <button type="button" class="secondary-button" (click)="unlink(wearable)">
+                {{ 'incidents.safety.unlink_wearable' | translate }}
+              </button>
+            }
           </div>
         </article>
       } @empty {

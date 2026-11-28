@@ -49,6 +49,19 @@ h1 {
   gap: 8px;
 }
 
+.role-badge {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  padding: 0 11px;
+  border: 1px solid #d6e1d4;
+  border-radius: 999px;
+  color: #405b4b;
+  background: #edf3eb;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
 .primary-button,
 .secondary-button {
   display: inline-flex;

@@ -1,17 +1,13 @@
 import { DatePipe, LowerCasePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SafetyMonitoringStore } from '../../../application/safety-monitoring.store';
 import { IncidentStore } from '../../../application/incident.store';
+import { SafetyRoleContext } from '../../../application/safety-role.context';
 import { Incident } from '../../../domain/model/aggregates/incident.entity';
-import {
-  LocationReport,
-  SafetyAlert,
-  TelemetryRecord,
-  WearableRecord,
-} from '../../../domain/model/safety-records';
+import { LocationReport, SafetyAlert, WearableRecord } from '../../../domain/model/safety-records';
 
 @Component({
   selector: 'app-safety-dashboard',
@@ -23,10 +19,11 @@ import {
 export class SafetyDashboard {
   protected readonly store = inject(SafetyMonitoringStore);
   protected readonly incidentStore = inject(IncidentStore);
+  protected readonly roleContext = inject(SafetyRoleContext);
   protected readonly selectedIncidentId = signal<number | null>(null);
   protected editingIncidentLocation = false;
   protected readonly selectedIncident = computed(() => {
-    const incidents = this.incidentStore.incidents();
+    const incidents = this.incidentStore.visibleIncidents();
     return (
       incidents.find((incident) => incident.id === this.selectedIncidentId()) ??
       incidents[0] ??
@@ -36,9 +33,9 @@ export class SafetyDashboard {
   protected readonly incidentLocations = computed(() => {
     const incident = this.selectedIncident();
     if (!incident) return [];
-    const linked = this.store.locations().filter((location) =>
-      this.belongsToIncident(location, incident),
-    );
+    const linked = this.store
+      .visibleLocations()
+      .filter((location) => this.belongsToIncident(location, incident));
     return [
       {
         id: `incident-location-${incident.id}`,
@@ -56,20 +53,20 @@ export class SafetyDashboard {
   protected readonly incidentTelemetry = computed(() => {
     const incident = this.selectedIncident();
     return incident
-      ? this.store.telemetry().filter((record) => this.belongsToIncident(record, incident))
+      ? this.store.visibleTelemetry().filter((record) => this.belongsToIncident(record, incident))
       : [];
   });
   protected readonly incidentWearables = computed(() => {
     const incident = this.selectedIncident();
     return incident
-      ? this.store.wearables().filter((record) => this.belongsToIncident(record, incident))
+      ? this.store.visibleWearables().filter((record) => this.belongsToIncident(record, incident))
       : [];
   });
   protected readonly incidentAlerts = computed(() => {
     const incident = this.selectedIncident();
     return incident
       ? this.store
-          .allAlerts()
+          .visibleAlerts()
           .filter(
             (alert) =>
               String(alert.sourceRecordId) === String(incident.id) ||
@@ -98,13 +95,21 @@ export class SafetyDashboard {
   };
 
   protected telemetry = {
-    id: null as string | number | null,
-    wearableId: '',
     heartRate: 70,
     bloodOxygen: 98,
-    batteryLevel: 100,
     connectivity: 'CONNECTED' as 'CONNECTED' | 'DISCONNECTED',
   };
+
+  constructor() {
+    effect(() => {
+      const incident = this.selectedIncident();
+      if (incident && this.roleContext.canViewMonitoringSummary()) {
+        this.store.loadMonitoringSummary(incident.activeTourId);
+      } else {
+        this.store.clearMonitoringSummary();
+      }
+    });
+  }
 
   protected selectIncident(id: number | string | null): void {
     this.selectedIncidentId.set(id === null ? null : Number(id));
@@ -143,10 +148,7 @@ export class SafetyDashboard {
       longitude: Number(this.location.longitude),
       recordedAt: new Date().toISOString(),
     };
-    if (
-      this.location.expectedLatitude !== null &&
-      this.location.expectedLongitude !== null
-    ) {
+    if (this.location.expectedLatitude !== null && this.location.expectedLongitude !== null) {
       Object.assign(report, {
         expectedLatitude: Number(this.location.expectedLatitude),
         expectedLongitude: Number(this.location.expectedLongitude),
@@ -180,62 +182,35 @@ export class SafetyDashboard {
     if (!incident) return;
     this.store.linkWearable({
       deviceId: this.wearable.deviceId,
-      incidentId: incident.id,
       touristId: incident.reportedByUserId,
       activeExpeditionId: incident.activeTourId,
       batteryLevel: Number(this.wearable.batteryLevel),
       connectivity: this.wearable.connectivity,
-      ...(this.wearable.lastSyncAt ? { lastSyncAt: this.wearable.lastSyncAt } : {}),
-      ...(this.wearable.id !== null ? { id: this.wearable.id } : {}),
+      lastSyncAt: this.wearable.lastSyncAt ?? new Date().toISOString(),
     });
-    this.wearable.id = null;
+    this.wearable.deviceId = '';
   }
 
   protected submitTelemetry(): void {
     const incident = this.selectedIncident();
     if (!incident) return;
     const record = {
-      incidentId: incident.id,
       expeditionId: incident.activeTourId,
       touristId: incident.reportedByUserId,
-      wearableId: this.telemetry.wearableId,
       heartRate: Number(this.telemetry.heartRate),
       bloodOxygen: Number(this.telemetry.bloodOxygen),
-      batteryLevel: Number(this.telemetry.batteryLevel),
       connectivity: this.telemetry.connectivity,
       recordedAt: new Date().toISOString(),
     };
-    if (this.telemetry.id !== null) {
-      this.store.updateTelemetry({ ...record, id: this.telemetry.id });
-    } else {
-      this.store.ingestTelemetry(record);
-    }
-    this.telemetry.id = null;
-  }
-
-  protected editTelemetry(record: TelemetryRecord): void {
-    this.telemetry = {
-      id: record.id,
-      wearableId: record.wearableId,
-      heartRate: record.heartRate,
-      bloodOxygen: record.bloodOxygen,
-      batteryLevel: record.batteryLevel,
-      connectivity: record.connectivity,
-    };
-  }
-
-  protected editWearable(record: WearableRecord): void {
-    this.wearable = {
-      id: record.id,
-      deviceId: record.deviceId,
-      batteryLevel: record.batteryLevel,
-      connectivity: record.connectivity,
-      lastSyncAt: record.lastSyncAt,
-    };
+    this.store.ingestTelemetry(record);
   }
 
   protected acknowledge(alert: SafetyAlert): void {
     this.store.acknowledgeAlert(alert);
+  }
+
+  protected resolveAlert(alert: SafetyAlert): void {
+    this.store.resolveAlert(alert);
   }
 
   protected unlink(wearable: WearableRecord): void {
@@ -243,19 +218,23 @@ export class SafetyDashboard {
   }
 
   protected exportReport(): void {
+    if (!this.roleContext.canExportCsv()) {
+      return;
+    }
     const expeditionId = this.selectedIncident()?.activeTourId;
     if (!Number.isInteger(expeditionId) || expeditionId <= 0) return;
 
-    const blob = new Blob(
-      [`\uFEFF${this.store.exportExpeditionReport(expeditionId)}`],
-      { type: 'text/csv;charset=utf-8' },
-    );
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `expedition-${expeditionId}-safety-report.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    this.store.exportExpeditionReport(expeditionId).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `expedition-${expeditionId}-safety.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (error) => console.error('Error exporting monitoring report', error),
+    });
   }
 
   private belongsToIncident(
@@ -295,11 +274,8 @@ export class SafetyDashboard {
       lastSyncAt: null,
     };
     this.telemetry = {
-      id: null,
-      wearableId: '',
       heartRate: 70,
       bloodOxygen: 98,
-      batteryLevel: 100,
       connectivity: 'CONNECTED',
     };
   }
