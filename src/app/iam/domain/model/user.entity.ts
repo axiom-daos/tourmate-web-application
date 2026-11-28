@@ -1,25 +1,30 @@
 import { BaseEntity } from '../../../shared/domain/model/base-entity';
 import { UserRole } from './value-object/user-role';
 
+/**
+ * User aggregate root in the IAM bounded context.
+ * Mirrors backend UserResource (`id`, `username`, `roles`).
+ */
 export class User implements BaseEntity {
   #id: number;
-  #email: string;
-  #role: UserRole;
-  #firstName: string;
-  #lastName: string;
+  #username: string;
+  #roles: UserRole[];
 
   constructor(user: {
     id: number;
-    email: string;
-    role: UserRole;
-    firstName: string;
-    lastName: string;
+    username: string;
+    roles?: UserRole[];
+    role?: UserRole;
   }) {
-    this.#id = user.id;
-    this.#email = user.email;
-    this.#role = user.role;
-    this.#firstName = user.firstName;
-    this.#lastName = user.lastName;
+    this.#id = Number(user.id);
+    this.#username = user.username.trim();
+    const resolvedRoles =
+      user.roles && user.roles.length > 0
+        ? Array.from(new Set(user.roles))
+        : user.role
+          ? [user.role]
+          : [UserRole.TOURIST];
+    this.#roles = resolvedRoles;
   }
 
   get id(): number {
@@ -27,38 +32,37 @@ export class User implements BaseEntity {
   }
 
   set id(value: number) {
-    this.#id = value;
+    this.#id = Number(value);
   }
 
-  get email(): string {
-    return this.#email;
+  get username(): string {
+    return this.#username;
   }
 
-  set email(value: string) {
-    this.#email = value;
+  set username(value: string) {
+    this.#username = value.trim();
   }
 
+  get roles(): UserRole[] {
+    return [...this.#roles];
+  }
+
+  set roles(value: UserRole[]) {
+    this.#roles = value.length > 0 ? Array.from(new Set(value)) : [UserRole.TOURIST];
+  }
+
+  /**
+   * Returns the primary role assigned to this user.
+   */
   get role(): UserRole {
-    return this.#role;
+    return this.#roles[0] ?? UserRole.TOURIST;
   }
 
   set role(value: UserRole) {
-    this.#role = value;
+    this.#roles = [value];
   }
 
-  get firstName(): string {
-    return this.#firstName;
-  }
-
-  set firstName(value: string) {
-    this.#firstName = value;
-  }
-
-  get lastName(): string {
-    return this.#lastName;
-  }
-
-  set lastName(value: string) {
-    this.#lastName = value;
+  hasRole(role: UserRole): boolean {
+    return this.#roles.includes(role);
   }
 }

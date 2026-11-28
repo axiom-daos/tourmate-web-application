@@ -2,10 +2,14 @@ import { BaseResource, BaseResponse } from '../../shared/infrastructure/base-res
 
 export interface UserResource extends BaseResource {
   id: number;
-  email: string;
-  role: string;
-  firstName: string;
-  lastName: string;
+  username: string;
+  roles: string[];
+}
+
+export interface SignUpRequest {
+  username: string;
+  password: string;
+  roles: string[];
 }
 
 export interface UsersResponse extends BaseResponse {
