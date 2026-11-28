@@ -3,10 +3,12 @@ import {Tour} from '../domain/model/tour.entity';
 import {TourResource, ToursResponse} from './tour-response';
 import {TourDetails} from '../domain/model/tour-details.entity';
 import {Price} from '../domain/model/price.entity';
+import { CheckpointAssembler } from './checkpoint-assembler';
 
 
 export class TourAssembler implements BaseAssembler<Tour, TourResource, ToursResponse>{
 
+    #checkpointAssembler = new CheckpointAssembler();
 
     toEntityFromResource(resource: TourResource): Tour {
       return new Tour({
@@ -22,7 +24,10 @@ export class TourAssembler implements BaseAssembler<Tour, TourResource, ToursRes
             currency: resource.details.price.currency
           })
         }),
-        status: resource.status
+        status: resource.status,
+        checkpoints: (resource.checkpoints ?? []).map((c) =>
+        this.#checkpointAssembler.toEntityFromResource(c),
+      ),
       })
     }
 
@@ -37,8 +42,13 @@ export class TourAssembler implements BaseAssembler<Tour, TourResource, ToursRes
         description: entity.details.description,
         duration: entity.details.duration,
         difficultyLevel: entity.details.difficulty,
-        price: entity.details.price
-      }
+        price: {
+          amount: entity.details.price.amount,
+          currency: entity.details.price.currency
+        }
+      },
+      checkpoints: entity.checkpoints.map(c =>
+      this.#checkpointAssembler.toResourceFromEntity(c))
     }
   }
 
