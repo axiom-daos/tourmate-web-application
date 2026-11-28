@@ -181,7 +181,7 @@
             >
               <option value="">{{ 'liveMonitoring.select_tourist' | translate }}</option>
               @for (tourist of availableTourists(); track tourist.id) {
-                <option [value]="tourist.id">{{ tourist.firstName }} {{ tourist.lastName }}</option>
+                <option [value]="tourist.id">{{ store.userDisplayName(tourist.id, tourist) }}</option>
               }
             </select>
             <button

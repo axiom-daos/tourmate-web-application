@@ -8,11 +8,21 @@ import {Participant} from '../domain/model/participant.entity';
 import {TourSchedule} from '../../tour-management/domain/model/tour-schedule.entity';
 import {IamApi} from '../../iam/infrastructure/iam-api';
 import {User} from '../../iam/domain/model/user.entity';
+import {ProfilesStore} from '../../profiles/application/profiles.store';
 import {Checkpoint} from '../../tour-management/domain/model/checkpoint.entity';
 import {Tour} from '../../tour-management/domain/model/tour.entity';
 import {TourManagementApi} from '../../tour-management/infrastructure/tour-management-api';
 import {IncidentStatus} from '../../safety-and-incident-management/domain/model/value-object/incident-status';
 import {IncidentStore} from '../../safety-and-incident-management/application/incident.store';
+import {AuthStorage} from '../../iam/infrastructure/auth-storage';
+import {UserRole} from '../../iam/domain/model/value-object/user-role';
+
+const SEEDED_USER_TO_GUIDE_ID: Readonly<Record<number, number>> = {
+  5: 1,
+  6: 2,
+  7: 3,
+  8: 4,
+};
 
 export interface MapPoint {
   x: number;
@@ -69,6 +79,7 @@ export class TourMonitoringStore {
   private readonly tourMonitoringApi = inject(TourMonitoringApi);
   private readonly tourManagementApi = inject(TourManagementApi);
   private readonly iamApi = inject(IamApi);
+  private readonly profilesStore = inject(ProfilesStore);
   private readonly incidentStore = inject(IncidentStore);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -97,6 +108,82 @@ export class TourMonitoringStore {
   private readonly usersSignal = signal<User[]>([]);
   readonly users = this.usersSignal.asReadonly();
 
+  readonly currentSession = AuthStorage.session;
+
+  readonly currentAuthenticatedUser = computed(() => {
+    const session = this.currentSession();
+    if (!session) return null;
+    return (
+      this.users().find(
+        u =>
+          this.idsMatch(u.id, session.id) ||
+          u.username.toLowerCase() === session.username.toLowerCase(),
+      ) ?? null
+    );
+  });
+
+  readonly currentGuideIds = computed(() => {
+    const session = this.currentSession();
+    const ids = new Set<number>();
+    if (!session) return ids;
+
+    const userId = Number(session.id);
+    const matchedGuides = this.tourGuides().filter(g => this.idsMatch(g.userId, userId));
+    for (const guide of matchedGuides) {
+      ids.add(Number(guide.id));
+    }
+
+    const seededGuideId = SEEDED_USER_TO_GUIDE_ID[userId];
+    if (seededGuideId) {
+      ids.add(seededGuideId);
+    }
+    return ids;
+  });
+
+  readonly isCurrentUserGuide = computed(() => {
+    const session = this.currentSession();
+    if (!session) return false;
+    if (session.roles?.includes(UserRole.GUIDE)) return true;
+    const user = this.currentAuthenticatedUser();
+    if (user?.hasRole(UserRole.GUIDE)) return true;
+    return this.currentGuideIds().size > 0;
+  });
+
+  readonly filteredActiveTours = computed(() => {
+    const allTours = this.activeTours();
+    const session = this.currentSession();
+    if (!session) return allTours;
+
+    if (this.isCurrentUserGuide()) {
+      const guideIds = this.currentGuideIds();
+      const userId = Number(session.id);
+      return allTours.filter(
+        activeTour =>
+          guideIds.has(Number(activeTour.guideId)) ||
+          this.idsMatch(activeTour.guideId, userId),
+      );
+    }
+
+    const user = this.currentAuthenticatedUser();
+    const isTourist =
+      session.roles?.includes(UserRole.TOURIST) || user?.hasRole(UserRole.TOURIST);
+    if (isTourist) {
+      const scheduleIds = new Set(
+        this.participants()
+          .filter(p => this.idsMatch(p.userId, session.id))
+          .map(p => Number(p.tourScheduleId)),
+      );
+      if (scheduleIds.size > 0) {
+        const touristTours = allTours.filter(t => scheduleIds.has(Number(t.tourScheduleId)));
+        if (touristTours.length > 0) {
+          return touristTours;
+        }
+      }
+    }
+
+    return allTours;
+  });
+
   private readonly checkpointsSignal = signal<Checkpoint[]>([]);
   readonly checkpoints = this.checkpointsSignal.asReadonly();
 
@@ -109,14 +196,21 @@ export class TourMonitoringStore {
 
   readonly activeTourId = signal<number | null>(null);
   readonly selectedActiveTour = computed(() => {
-    const activeTours = this.activeTours();
+    const scopedTours = this.filteredActiveTours();
+    const allTours = this.activeTours();
     const selectedId = this.activeTourId();
     if (selectedId !== null) {
-      return activeTours.find(tour => this.idsMatch(tour.id, selectedId)) ?? null;
+      return (
+        scopedTours.find(tour => this.idsMatch(tour.id, selectedId)) ??
+        allTours.find(tour => this.idsMatch(tour.id, selectedId)) ??
+        null
+      );
     }
-    return activeTours.find(tour => tour.status === 'IN_PROGRESS') ??
-      activeTours[0] ??
-      null;
+    return (
+      scopedTours.find(tour => tour.status === 'IN_PROGRESS') ??
+      scopedTours[0] ??
+      null
+    );
   });
 
   readonly selectedSchedule = computed(() => {
@@ -129,10 +223,14 @@ export class TourMonitoringStore {
     return this.tours().find(tour => this.idsMatch(tour.id, tourId)) ?? null;
   });
 
-  readonly activeExpeditionOptions = computed(() =>
-    this.activeTours()
+  readonly activeExpeditionOptions = computed(() => {
+    const scopedTours = this.filteredActiveTours();
+    const isGuide = this.isCurrentUserGuide();
+    return scopedTours
       .filter(activeTour =>
-        activeTour.status === 'IN_PROGRESS' || this.idsMatch(activeTour.id, this.activeTourId()),
+        isGuide ||
+        activeTour.status === 'IN_PROGRESS' ||
+        this.idsMatch(activeTour.id, this.activeTourId()),
       )
       .map(activeTour => {
         const schedule = this.tourSchedules().find(
@@ -143,8 +241,8 @@ export class TourMonitoringStore {
           activeTour,
           title: tour?.details.title ?? `#${activeTour.id}`,
         };
-      }),
-  );
+      });
+  });
 
   readonly routeCheckpoints = computed(() =>
     [...this.checkpoints()].sort((left, right) => left.orderIndex - right.orderIndex),
@@ -265,7 +363,7 @@ export class TourMonitoringStore {
    * Creates an instance of TourMonitoringStore and loads initial data.
    */
   constructor() {
-
+    this.profilesStore.ensureLoaded();
     this.loadActiveTours();
     this.loadTourGuides();
     this.loadTourSchedules();
@@ -358,8 +456,19 @@ export class TourMonitoringStore {
       .subscribe(checkpoints => this.checkpointsSignal.set(checkpoints));
   }
 
+  userDisplayName(userId: number, fallbackUser?: User | null): string {
+    const profile = this.profilesStore
+      .profiles()
+      .find(candidate => this.idsMatch(candidate.userId, userId));
+    if (profile) {
+      return profile.fullName;
+    }
+    const user = fallbackUser ?? this.users().find(candidate => this.idsMatch(candidate.id, userId));
+    return user ? user.username : `#${userId}`;
+  }
+
   private displayName(user: User | undefined, userId: number): string {
-    return user ? `${user.firstName} ${user.lastName}` : `#${userId}`;
+    return this.userDisplayName(userId, user);
   }
 
   /**

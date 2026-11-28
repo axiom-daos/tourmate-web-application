@@ -33,7 +33,7 @@ export class LiveMonitoring {
       this.store.participantsForTour().map(participant => Number(participant.userId)),
     );
     return this.store.users().filter(
-      user => user.role === UserRole.TOURIST && !assignedUserIds.has(Number(user.id)),
+      user => user.hasRole(UserRole.TOURIST) && !assignedUserIds.has(Number(user.id)),
     );
   });
 

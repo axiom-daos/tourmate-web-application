@@ -10,17 +10,147 @@ import {ParticipantsApiEndpoint} from './participants-api-endpoint';
 import {Participant} from '../domain/model/participant.entity';
 import {TourSchedule} from '../../tour-management/domain/model/tour-schedule.entity';
 import {TourScheduleApiEndpoint} from '../../tour-management/infrastructure/tour-schedule-api-endpoint';
+import {ActorOverrideHeaders, TourExecutionsApiEndpoint} from './tour-executions-api-endpoint';
+import {
+  ActiveExecutionsFilter,
+  CheckpointView,
+  CreateTourExecutionRequest,
+  ExecutionAlertView,
+  ExecutionIncidentView,
+  PagedActiveExecutionsResponse,
+  ParticipantStatusItemView,
+  ParticipantsStatusView,
+  ReasonRequest,
+  ReportExecutionIncidentRequest,
+  ResolveExecutionIncidentRequest,
+  TimelineItemView,
+  TourExecutionLiveView,
+  TourExecutionStateResponse,
+  TourExecutionSummaryView,
+  TriggerSosRequest,
+} from '../domain/model/tour-execution.models';
 
 /**
- * Infrastructure facade for active tours endpoint operations.
+ * Infrastructure facade for active tours and real-time TourExecution operations.
  */
 @Injectable({providedIn: 'root'})
 export class TourMonitoringApi extends BaseApi {
   private readonly http = inject(HttpClient);
   private readonly activeToursEndpoint = new ActiveToursApiEndpoint(this.http);
+  private readonly tourExecutionsEndpoint = new TourExecutionsApiEndpoint(this.http);
   private readonly iamApi = inject(IamApi);
   private readonly tourSchedulesEndpoint = new TourScheduleApiEndpoint(this.http);
   private readonly participantsEndpoint = new ParticipantsApiEndpoint(this.http);
+
+  createTourExecution = (
+    payload: CreateTourExecutionRequest,
+    actor?: ActorOverrideHeaders,
+  ): Observable<TourExecutionStateResponse> =>
+    this.tourExecutionsEndpoint.createExecution(payload, actor);
+
+  checkInParticipant = (
+    executionId: number,
+    participantId: number,
+    actor?: ActorOverrideHeaders,
+  ): Observable<ParticipantStatusItemView> =>
+    this.tourExecutionsEndpoint.checkInParticipant(executionId, participantId, actor);
+
+  startTourExecution = (
+    executionId: number,
+    actor?: ActorOverrideHeaders,
+  ): Observable<TourExecutionStateResponse> =>
+    this.tourExecutionsEndpoint.startExecution(executionId, actor);
+
+  reachCheckpoint = (
+    executionId: number,
+    checkpointId: number,
+    actor?: ActorOverrideHeaders,
+  ): Observable<CheckpointView> =>
+    this.tourExecutionsEndpoint.reachCheckpoint(executionId, checkpointId, actor);
+
+  reportExecutionIncident = (
+    executionId: number,
+    payload: ReportExecutionIncidentRequest,
+    actor?: ActorOverrideHeaders,
+  ): Observable<ExecutionIncidentView> =>
+    this.tourExecutionsEndpoint.reportIncident(executionId, payload, actor);
+
+  resolveExecutionIncident = (
+    executionId: number,
+    incidentId: number,
+    payload: ResolveExecutionIncidentRequest,
+    actor?: ActorOverrideHeaders,
+  ): Observable<ExecutionIncidentView> =>
+    this.tourExecutionsEndpoint.resolveIncident(executionId, incidentId, payload, actor);
+
+  triggerExecutionSos = (
+    executionId: number,
+    payload?: TriggerSosRequest,
+    actor?: ActorOverrideHeaders,
+  ): Observable<ExecutionAlertView> =>
+    this.tourExecutionsEndpoint.triggerSos(executionId, payload, actor);
+
+  pauseTourExecution = (
+    executionId: number,
+    payload: ReasonRequest,
+    actor?: ActorOverrideHeaders,
+  ): Observable<TourExecutionStateResponse> =>
+    this.tourExecutionsEndpoint.pauseExecution(executionId, payload, actor);
+
+  resumeTourExecution = (
+    executionId: number,
+    actor?: ActorOverrideHeaders,
+  ): Observable<TourExecutionStateResponse> =>
+    this.tourExecutionsEndpoint.resumeExecution(executionId, actor);
+
+  completeTourExecution = (
+    executionId: number,
+    actor?: ActorOverrideHeaders,
+  ): Observable<TourExecutionStateResponse> =>
+    this.tourExecutionsEndpoint.completeExecution(executionId, actor);
+
+  abortTourExecution = (
+    executionId: number,
+    payload: ReasonRequest,
+    actor?: ActorOverrideHeaders,
+  ): Observable<TourExecutionStateResponse> =>
+    this.tourExecutionsEndpoint.abortExecution(executionId, payload, actor);
+
+  getActiveTourExecutions = (
+    filter?: ActiveExecutionsFilter,
+    actor?: ActorOverrideHeaders,
+  ): Observable<PagedActiveExecutionsResponse> =>
+    this.tourExecutionsEndpoint.getActiveExecutions(filter, actor);
+
+  getTourExecutionLiveState = (
+    executionId: number,
+    actor?: ActorOverrideHeaders,
+  ): Observable<TourExecutionLiveView> =>
+    this.tourExecutionsEndpoint.getLiveState(executionId, actor);
+
+  getTourExecutionTimeline = (
+    executionId: number,
+    actor?: ActorOverrideHeaders,
+  ): Observable<TimelineItemView[]> =>
+    this.tourExecutionsEndpoint.getTimeline(executionId, actor);
+
+  getTourExecutionParticipantsStatus = (
+    executionId: number,
+    actor?: ActorOverrideHeaders,
+  ): Observable<ParticipantsStatusView> =>
+    this.tourExecutionsEndpoint.getParticipantsStatus(executionId, actor);
+
+  getTourExecutionSummary = (
+    executionId: number,
+    actor?: ActorOverrideHeaders,
+  ): Observable<TourExecutionSummaryView> =>
+    this.tourExecutionsEndpoint.getSummary(executionId, actor);
+
+  getGuideCurrentTour = (actor?: ActorOverrideHeaders): Observable<TourExecutionLiveView> =>
+    this.tourExecutionsEndpoint.getGuideCurrentTour(actor);
+
+  getTouristTourProgress = (actor?: ActorOverrideHeaders): Observable<TourExecutionLiveView> =>
+    this.tourExecutionsEndpoint.getTouristTourProgress(actor);
 
   /**
    * Retrieves all active tours.
