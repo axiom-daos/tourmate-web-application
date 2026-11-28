@@ -8,11 +8,10 @@ export class CheckpointAssembler
   toEntityFromResource(resource: CheckpointResource): Checkpoint {
     return new Checkpoint({
       id: resource.id,
-      tourId: resource.tourId,
       name: resource.name,
-      latitude: resource.latitude,
-      longitude: resource.longitude,
-      orderIndex: resource.orderIndex,
+      latitude: resource.coordinates.x,
+      longitude: resource.coordinates.y,
+      orderIndex: resource.order,
       description: resource.description,
     });
   }
@@ -20,11 +19,12 @@ export class CheckpointAssembler
   toResourceFromEntity(entity: Checkpoint): CheckpointResource {
     return {
       id: entity.id,
-      tourId: entity.tourId,
       name: entity.name,
-      latitude: entity.latitude,
-      longitude: entity.longitude,
-      orderIndex: entity.orderIndex,
+      coordinates: {
+        x: entity.latitude,
+        y: entity.longitude
+      },
+      order: entity.orderIndex,
       description: entity.description,
     };
   }
