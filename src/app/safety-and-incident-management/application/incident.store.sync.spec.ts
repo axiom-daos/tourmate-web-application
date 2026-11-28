@@ -33,7 +33,7 @@ describe('IncidentStore - Sync Bursts & Automatic Synchronization', () => {
   it('should automatically sync pending offline incidents in a burst when network is available', () => {
     const pendingIncident = new Incident({
       id: 0,
-      uuid: 'off-burst-001',
+      uuid: '550e8400-e29b-41d4-a716-446655440011',
       activeTourId: 102,
       reportedByUserId: 15,
       description: 'Pending sync incident in remote area',
@@ -62,7 +62,7 @@ describe('IncidentStore - Sync Bursts & Automatic Synchronization', () => {
 
     const syncedServerResponse = {
       id: '501',
-      uuid: 'off-burst-001',
+      uuid: '550e8400-e29b-41d4-a716-446655440011',
       activeTourId: 102,
       reportedByUserId: 15,
       description: 'Pending sync incident in remote area',
@@ -75,7 +75,8 @@ describe('IncidentStore - Sync Bursts & Automatic Synchronization', () => {
     };
 
     expect(req.request.body.id).toBeUndefined();
-    expect(req.request.body.isSynced).toBe(true);
+    expect(req.request.body.uuid).toBe(pendingIncident.uuid);
+    expect(req.request.body).not.toHaveProperty('isSynced');
     req.flush(syncedServerResponse);
 
     expect(store.pendingSyncIncidents().length).toBe(0);
@@ -107,7 +108,7 @@ describe('IncidentStore - Sync Bursts & Automatic Synchronization', () => {
   it('should recognize an incident already on the server and avoid creating a duplicate', () => {
     const pendingIncident = new Incident({
       id: 0,
-      uuid: 'off-existing-incident',
+      uuid: '550e8400-e29b-41d4-a716-446655440012',
       activeTourId: 103,
       reportedByUserId: 18,
       description: 'Already synced before the previous request failed',
@@ -129,7 +130,7 @@ describe('IncidentStore - Sync Bursts & Automatic Synchronization', () => {
     duplicateCheck.flush([
       {
         id: '700',
-        uuid: 'off-existing-incident',
+        uuid: '550e8400-e29b-41d4-a716-446655440012',
         activeTourId: 103,
         reportedByUserId: 18,
         description: pendingIncident.description,
@@ -163,7 +164,7 @@ describe('IncidentStore - Sync Bursts & Automatic Synchronization', () => {
   it('automatically retries queued incidents when connectivity is restored', () => {
     const queuedIncident = new Incident({
       id: 0,
-      uuid: 'off-reconnect-001',
+      uuid: '550e8400-e29b-41d4-a716-446655440013',
       activeTourId: 104,
       reportedByUserId: 20,
       description: 'Report queued while offline',

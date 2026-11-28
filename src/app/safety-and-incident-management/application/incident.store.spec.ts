@@ -5,6 +5,7 @@ import { IncidentStore } from './incident.store';
 import { Incident } from '../domain/model/aggregates/incident.entity';
 import { IncidentStatus } from '../domain/model/value-object/incident-status';
 import { environment } from '../../../environments/environment';
+import { SafetyRoleContext } from './safety-role.context';
 
 describe('IncidentStore - Offline-First Resilience & Sync Bursts', () => {
   let store: IncidentStore;
@@ -84,7 +85,7 @@ describe('IncidentStore - Offline-First Resilience & Sync Bursts', () => {
     store['incidentsSignal'].set(pending);
     const newIncident = new Incident({
       id: 0,
-      uuid: 'online-report',
+      uuid: '550e8400-e29b-41d4-a716-446655440003',
       activeTourId: 102,
       reportedByUserId: 11,
       description: 'Online report',
@@ -101,8 +102,13 @@ describe('IncidentStore - Offline-First Resilience & Sync Bursts', () => {
     );
     request.flush({ id: '99' });
 
-    expect(store.incidents().find((item) => item.uuid === 'online-report')?.isSynced).toBe(true);
-    expect(store.incidents().filter((item) => item.uuid.startsWith('offline-')).every((item) => !item.isSynced)).toBe(true);
+    expect(store.incidents().find((item) => item.uuid === newIncident.uuid)?.isSynced).toBe(true);
+    expect(
+      store
+        .incidents()
+        .filter((item) => item.uuid.startsWith('offline-'))
+        .every((item) => !item.isSynced),
+    ).toBe(true);
   });
 
   it('should load incidents from the configured MockAPI endpoint', () => {
@@ -310,7 +316,9 @@ describe('IncidentStore - Offline-First Resilience & Sync Bursts', () => {
 
     const pending = store.pendingSyncIncidents();
     expect(pending.length).toBe(1);
-    expect(pending[0].uuid).toEqual('off-test123');
+    expect(pending[0].uuid).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
   });
 
   it('should automatically sync pending offline incidents in a burst when network is available', () => {
@@ -326,7 +334,7 @@ describe('IncidentStore - Offline-First Resilience & Sync Bursts', () => {
       severity: 'HIGH',
       isSynced: false,
     });
-    pendingIncident.uuid = 'off-burst-001';
+    pendingIncident.uuid = '550e8400-e29b-41d4-a716-446655440021';
 
     store.addIncident(pendingIncident);
     const failedCreate = httpMock.expectOne(
@@ -349,7 +357,7 @@ describe('IncidentStore - Offline-First Resilience & Sync Bursts', () => {
 
     const syncedServerResponse = {
       id: 501,
-      uuid: 'off-burst-001',
+      uuid: '550e8400-e29b-41d4-a716-446655440021',
       activeTourId: 102,
       reportedByUserId: 15,
       description: 'Pending sync incident in remote area',
@@ -364,5 +372,42 @@ describe('IncidentStore - Offline-First Resilience & Sync Bursts', () => {
     postReqs.forEach((req) => req.flush(syncedServerResponse));
 
     expect(store.pendingSyncIncidents().length).toBe(0);
+  });
+
+  it('limits standard users to their own incidents and prevents incident deletion', () => {
+    const roleContext = TestBed.inject(SafetyRoleContext);
+    roleContext.setRole('ROLE_USER');
+    roleContext.setUserId(10);
+    store['incidentsSignal'].set([
+      new Incident({
+        id: 10,
+        activeTourId: 101,
+        reportedByUserId: 10,
+        description: 'Owned incident',
+        latitude: -12,
+        longitude: -77,
+        reportedAt: new Date().toISOString(),
+        status: IncidentStatus.OPEN,
+        isSynced: true,
+      }),
+      new Incident({
+        id: 11,
+        activeTourId: 101,
+        reportedByUserId: 11,
+        description: 'Another user incident',
+        latitude: -12,
+        longitude: -77,
+        reportedAt: new Date().toISOString(),
+        status: IncidentStatus.OPEN,
+        isSynced: true,
+      }),
+    ]);
+
+    expect(store.visibleIncidents().map((incident) => incident.id)).toEqual([10]);
+    store.deleteIncident(10);
+    expect(store.error()).toBe('incidents.access_denied');
+    httpMock.expectNone(
+      `${environment.tourmateProviderApiBaseUrl.replace(/\/+$/, '')}/incidents/10`,
+    );
   });
 });

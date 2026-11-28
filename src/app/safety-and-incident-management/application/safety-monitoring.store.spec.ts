@@ -1,92 +1,102 @@
-import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../environments/environment';
+import { SafetyRoleContext } from './safety-role.context';
 import { SafetyMonitoringStore } from './safety-monitoring.store';
 
 describe('SafetyMonitoringStore', () => {
   let store: SafetyMonitoringStore;
   let httpMock: HttpTestingController;
+  let roleContext: SafetyRoleContext;
   const apiBase = environment.tourmateProviderApiBaseUrl.replace(/\/+$/, '');
   const currentDate = new Date().toISOString();
-  const wearable = {
-    id: 'device-record-1',
-    deviceId: 'wearable-1',
-    touristId: 7,
-    batteryLevel: 90,
-    connectivity: 'CONNECTED' as const,
-    lastSyncAt: currentDate,
-    activeExpeditionId: 12,
-  };
-  const storageRow = (
-    id: string,
-    fields: Partial<Record<'alerts' | 'telemetry' | 'wearables', string>> = {},
-  ) => ({
-    id,
-    expeditionId: 0,
-    touristId: 0,
-    latitude: '',
-    longitude: '',
-    recordedAt: currentDate,
-    expectedLatitude: '',
-    expectedLongitude: '',
-    alerts: '',
-    telemetry: '',
-    wearables: '',
-    ...fields,
-  });
+  const dataEndpoints = ['/locations', '/alerts', '/telemetry', '/wearables'];
 
   beforeEach(() => {
+    localStorage.removeItem('tourmate_active_role');
+    localStorage.removeItem('tourmate_user_id');
+    localStorage.removeItem('tourmate_offline_incidents');
     TestBed.configureTestingModule({
       providers: [SafetyMonitoringStore, provideHttpClient(), provideHttpClientTesting()],
     });
-
     store = TestBed.inject(SafetyMonitoringStore);
+    roleContext = TestBed.inject(SafetyRoleContext);
     httpMock = TestBed.inject(HttpTestingController);
 
-    httpMock.expectOne(`${apiBase}/incidents`).flush([]);
-    httpMock.expectOne(`${apiBase}/locations`).flush([
-      storageRow('device-record-1', { wearables: JSON.stringify(wearable) }),
-    ]);
+    httpMock.match(() => true).forEach((request) => request.flush([]));
   });
 
-  afterEach(() => httpMock.verify());
+  afterEach(() => {
+    httpMock
+      .match(() => true)
+      .forEach((request) => {
+        if (!request.cancelled) request.flush([]);
+      });
+    httpMock.verify();
+  });
 
-  it('converts string coordinates from MockAPI to numbers for monitoring', () => {
+  it('loads records through the backend collections and maps user IDs to participant IDs', () => {
     store.refresh();
-
-    httpMock.expectOne(`${apiBase}/locations`).flush([
+    const requests = dataEndpoints.map((endpoint) => httpMock.expectOne(`${apiBase}${endpoint}`));
+    requests[0].flush([
       {
-        id: 'location-1',
+        id: 11,
         expeditionId: 12,
-        touristId: 7,
-        latitude: '12.345',
-        longitude: '-76.543',
-        expectedLatitude: '12.3',
-        expectedLongitude: '-76.5',
+        userId: 7,
+        latitude: 12.345,
+        longitude: -76.543,
+        lastSyncAt: currentDate,
+        activeAlerts: [],
+      },
+    ]);
+    requests[1].flush([
+      {
+        id: 21,
+        expeditionId: 12,
+        userId: 7,
+        type: 'HEALTH_CRITICAL',
+        status: 'ACTIVE',
+        message: 'Critical vitals',
+      },
+    ]);
+    requests[2].flush([
+      {
+        id: 41,
+        expeditionId: 12,
+        userId: 7,
+        heartRate: 120,
+        bloodOxygen: 88,
+        connectivity: 'DISCONNECTED',
         recordedAt: currentDate,
-        alerts: '',
-        telemetry: '',
-        wearables: '',
+      },
+    ]);
+    requests[3].flush([
+      {
+        id: 51,
+        expeditionId: 12,
+        userId: 7,
+        deviceSerial: 'serial-7',
+        batteryLevel: 80,
+        status: 'ACTIVE',
+        lastSyncedAt: currentDate,
       },
     ]);
 
     expect(store.locations()[0]).toEqual({
-      id: 'location-1',
+      id: 11,
       expeditionId: 12,
       touristId: 7,
       latitude: 12.345,
       longitude: -76.543,
-      expectedLatitude: 12.3,
-      expectedLongitude: -76.5,
       recordedAt: currentDate,
     });
+    expect(store.activeAlerts()).toHaveLength(1);
+    expect(store.latestTelemetry()[0].heartRate).toBe(120);
+    expect(store.wearables()[0].deviceId).toBe('serial-7');
   });
 
-  it('records a valid location and creates a route deviation alert beyond 500 meters', () => {
+  it('saves valid locations and reloads server-evaluated alerts', () => {
     store.reportLocation({
       expeditionId: 12,
       touristId: 7,
@@ -96,35 +106,28 @@ describe('SafetyMonitoringStore', () => {
       expectedLongitude: 0,
       recordedAt: currentDate,
     });
-
-    const locationRequest = httpMock.expectOne(`${apiBase}/locations`);
-    expect(locationRequest.request.method).toBe('POST');
-    expect(locationRequest.request.body.latitude).toBe('0.01');
-    expect(locationRequest.request.body.longitude).toBe('0');
-    expect(locationRequest.request.body.expectedLatitude).toBe('0');
-    expect(locationRequest.request.body.expectedLongitude).toBe('0');
-    locationRequest.flush({
-      id: 'location-1',
+    const request = httpMock.expectOne(`${apiBase}/locations`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body.userId).toBe(7);
+    expect(request.request.body.distanceFromRouteMeters).toBeGreaterThan(500);
+    request.flush({
+      id: 11,
       expeditionId: 12,
-      touristId: 7,
-      latitude: '0.01',
-      longitude: '0',
-      recordedAt: currentDate,
-      expectedLatitude: '0',
-      expectedLongitude: '0',
+      userId: 7,
+      latitude: 0.01,
+      longitude: 0,
+      distanceFromRouteMeters: 1112,
+      lastSyncAt: currentDate,
+      activeAlerts: [],
     });
 
-    const alertRequest = httpMock.expectOne(`${apiBase}/locations`);
-    expect(JSON.parse(alertRequest.request.body.alerts).type).toBe('ROUTE_DEVIATION');
-    alertRequest.flush({
-      ...storageRow('alert-1', alertRequest.request.body),
+    dataEndpoints.forEach((endpoint) => {
+      httpMock.expectOne(`${apiBase}${endpoint}`).flush([]);
     });
-
-    expect(store.locations()).toHaveLength(1);
-    expect(store.activeAlerts()).toHaveLength(1);
+    expect(store.error()).toBeNull();
   });
 
-  it('rejects invalid coordinates before sending a request', () => {
+  it('rejects invalid coordinates before contacting the backend', () => {
     store.reportLocation({
       expeditionId: 12,
       touristId: 7,
@@ -137,85 +140,128 @@ describe('SafetyMonitoringStore', () => {
     httpMock.expectNone(`${apiBase}/locations`);
   });
 
-  it('rejects telemetry from an unregistered wearable', () => {
+  it('records telemetry directly and refreshes the backend-generated alerts', () => {
     store.ingestTelemetry({
       expeditionId: 12,
       touristId: 7,
-      wearableId: 'unknown-device',
-      heartRate: 80,
-      bloodOxygen: 98,
-      batteryLevel: 80,
-      connectivity: 'CONNECTED',
-      recordedAt: currentDate,
-    });
-
-    expect(store.error()).toBe('incidents.safety.wearable_not_registered');
-    httpMock.expectNone(`${apiBase}/locations`);
-  });
-
-  it('stores valid telemetry and creates a critical health alert', () => {
-    store.ingestTelemetry({
-      expeditionId: 12,
-      touristId: 7,
-      wearableId: 'wearable-1',
       heartRate: 130,
       bloodOxygen: 88,
-      batteryLevel: 70,
       connectivity: 'CONNECTED',
       recordedAt: currentDate,
     });
 
-    const telemetryRequest = httpMock.expectOne(`${apiBase}/locations`);
+    const telemetryRequest = httpMock.expectOne(`${apiBase}/telemetry`);
     expect(telemetryRequest.request.method).toBe('POST');
-    expect(JSON.parse(telemetryRequest.request.body.telemetry).wearableId).toBe('wearable-1');
-    telemetryRequest.flush({
-      ...storageRow('telemetry-1', telemetryRequest.request.body),
-    });
-
-    const alertRequest = httpMock.expectOne(`${apiBase}/locations`);
-    expect(JSON.parse(alertRequest.request.body.alerts).type).toBe('HEALTH_CRITICAL');
-    alertRequest.flush({
-      ...storageRow('alert-2', alertRequest.request.body),
-    });
-
-    const wearableGet = httpMock.expectOne(`${apiBase}/locations/${wearable.id}`);
-    expect(wearableGet.request.method).toBe('GET');
-    wearableGet.flush(
-      storageRow('device-record-1', { wearables: JSON.stringify(wearable) }),
+    expect(telemetryRequest.request.body).toEqual(
+      expect.objectContaining({ userId: 7, heartRate: 130, bloodOxygen: 88 }),
     );
-
-    const wearableRequest = httpMock.expectOne(`${apiBase}/locations/${wearable.id}`);
-    expect(wearableRequest.request.method).toBe('PUT');
-    expect(JSON.parse(wearableRequest.request.body.wearables).batteryLevel).toBe(70);
-    wearableRequest.flush(storageRow('device-record-1', wearableRequest.request.body));
-
-    expect(store.latestTelemetry()).toHaveLength(1);
+    telemetryRequest.flush({
+      id: 41,
+      expeditionId: 12,
+      userId: 7,
+      heartRate: 130,
+      bloodOxygen: 88,
+      connectivity: 'CONNECTED',
+      recordedAt: currentDate,
+    });
+    dataEndpoints.forEach((endpoint) => {
+      const refreshRequest = httpMock.expectOne(`${apiBase}${endpoint}`);
+      if (endpoint === '/telemetry') {
+        refreshRequest.flush([
+          {
+            id: 41,
+            expeditionId: 12,
+            userId: 7,
+            heartRate: 130,
+            bloodOxygen: 88,
+            connectivity: 'CONNECTED',
+            recordedAt: currentDate,
+          },
+        ]);
+      } else if (endpoint === '/alerts') {
+        refreshRequest.flush([
+          {
+            id: 21,
+            expeditionId: 12,
+            userId: 7,
+            type: 'HEALTH_CRITICAL',
+            status: 'ACTIVE',
+            message: 'Critical vitals',
+          },
+        ]);
+      } else {
+        refreshRequest.flush([]);
+      }
+    });
+    expect(store.telemetry()).toHaveLength(1);
     expect(store.activeAlerts()).toHaveLength(1);
-    expect(store.wearables()[0].batteryLevel).toBe(70);
   });
 
-  it('prevents unlinking a wearable assigned to an active expedition', () => {
-    store.unlinkWearable(wearable);
+  it('creates wearables at the backend wearables endpoint', () => {
+    store.linkWearable({
+      deviceId: 'serial-7',
+      touristId: 7,
+      batteryLevel: 80,
+      connectivity: 'CONNECTED',
+      lastSyncAt: currentDate,
+      activeExpeditionId: 12,
+    });
 
-    expect(store.error()).toBe('incidents.safety.wearable_active_expedition');
-    httpMock.expectNone(`${apiBase}/locations/${wearable.id}`);
+    const request = httpMock.expectOne(`${apiBase}/wearables`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(
+      expect.objectContaining({ deviceSerial: 'serial-7', userId: 7, status: 'ACTIVE' }),
+    );
+    request.flush({
+      id: 51,
+      expeditionId: 12,
+      userId: 7,
+      deviceSerial: 'serial-7',
+      batteryLevel: 80,
+      status: 'ACTIVE',
+      lastSyncedAt: currentDate,
+    });
+    expect(store.wearables()[0].deviceId).toBe('serial-7');
   });
 
-  it('exports the selected expedition records as escaped CSV', () => {
+  it('denies standard users alert actions and CSV requests in the UI', () => {
+    roleContext.setRole('ROLE_USER');
+    roleContext.setUserId(7);
     store['locationsSignal'].set([
       {
-        id: 'location,1',
+        id: 11,
         expeditionId: 12,
         touristId: 7,
-        latitude: 10,
-        longitude: 20,
+        latitude: 0,
+        longitude: 0,
+        recordedAt: currentDate,
+      },
+      {
+        id: 12,
+        expeditionId: 12,
+        touristId: 8,
+        latitude: 0,
+        longitude: 0,
         recordedAt: currentDate,
       },
     ]);
+    expect(store.visibleLocations().map((location) => location.touristId)).toEqual([7]);
+    const alert = {
+      id: 21,
+      expeditionId: 12,
+      touristId: 7,
+      type: 'HEALTH_CRITICAL' as const,
+      severity: 'CRITICAL' as const,
+      message: 'Critical vitals',
+      status: 'ACTIVE' as const,
+    };
 
-    const report = store.exportExpeditionReport(12);
+    store.acknowledgeAlert(alert);
+    expect(store.error()).toBe('incidents.access_denied');
+    httpMock.expectNone(`${apiBase}/alerts/21/acknowledge`);
 
-    expect(report).toContain('"location,1"');
-    expect(report).toContain('"location,1",12,7');
+    store.exportExpeditionReport(12).subscribe({ error: () => undefined });
+    expect(store.error()).toBe('incidents.access_denied');
+    httpMock.expectNone(`${apiBase}/safety-monitoring/export/12.csv`);
   });
 });
