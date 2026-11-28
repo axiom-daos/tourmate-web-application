@@ -1,4 +1,4 @@
-import { Component, HostListener, signal } from '@angular/core';
+import { Component, computed, HostListener, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -6,6 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { LanguageSwitcher } from '../language-switcher/language-switcher';
 import { FooterContent } from '../footer-content/footer-content';
 import { AuthStorage } from '../../../../iam/infrastructure/auth-storage';
+import { hasSubscriptionManagementAccess } from '../../../../subscriptions-and-payment-management/presentation/guards/subscription-role.guard';
 import {
   MatSidenav,
   MatSidenavContainer,
@@ -58,6 +59,14 @@ export class Layout {
     { link: '/profiles', label: 'option.my_profile', icon: 'manage_accounts' },
     { link: '/about', label: 'option.about', icon: 'info' }
   ]);
+
+  protected readonly visibleOptions = computed(() => {
+    const roles = this.currentSession()?.roles;
+    const canViewSubscriptions = hasSubscriptionManagementAccess(roles);
+    return this.options().filter(
+      (option) => option.link !== '/subscriptions' || canViewSubscriptions,
+    );
+  });
 
   @HostListener('window:resize')
   protected updateNavigationMode(): void {

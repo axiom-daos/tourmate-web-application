@@ -1,6 +1,7 @@
-import { computed, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, Signal, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { retry } from 'rxjs';
+import { retry, switchMap } from 'rxjs';
+import { AuthStorage } from '../../iam/infrastructure/auth-storage';
 import { SubscriptionsAndPaymentApi } from '../infrastructure/subscriptions-and-payment-api';
 import { Plan } from '../domain/model/plan.entity';
 import { Subscription } from '../domain/model/subscription.entity';
@@ -16,9 +17,13 @@ import { PaymentStatus } from '../domain/model/value-object/payment-status';
 })
 export class SubscriptionStore {
   private readonly api = inject(SubscriptionsAndPaymentApi);
+  private readonly destroyRef = inject(DestroyRef);
 
-  // Agency identifier for demo / current session (Agency 1 by default)
-  readonly currentAgencyId: WritableSignal<number> = signal<number>(1);
+  // Resolves agency identifier dynamically from active IAM session (defaults to 1 in demo mode)
+  readonly currentAgencyId: Signal<number> = computed(() => AuthStorage.session()?.id ?? 1);
+  readonly currentAgencyUsername: Signal<string | null> = computed(
+    () => AuthStorage.session()?.username ?? null,
+  );
 
   // Core signals
   private readonly plansSignal = signal<Plan[]>([]);
@@ -101,7 +106,7 @@ export class SubscriptionStore {
     this.errorSignal.set(null);
     this.api
       .getPlans()
-      .pipe(takeUntilDestroyed())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (plans) => {
           this.plansSignal.set(plans);
@@ -122,7 +127,7 @@ export class SubscriptionStore {
     this.errorSignal.set(null);
     this.api
       .getSubscriptions()
-      .pipe(takeUntilDestroyed())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (subs) => {
           this.subscriptionsSignal.set(subs);
@@ -143,7 +148,7 @@ export class SubscriptionStore {
     this.errorSignal.set(null);
     this.api
       .getPayments()
-      .pipe(takeUntilDestroyed())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (payments) => {
           this.paymentsSignal.set(payments);
@@ -157,7 +162,13 @@ export class SubscriptionStore {
   }
 
   /**
-   * Subscribes or upgrades to a new plan.
+   * Subscribes or upgrades/downgrades to a new plan using backend non-CRUD domain endpoints.
+   *
+   * - When an active subscription exists on another plan, calls POST /subscriptions/{id}/plan-changes
+   *   (enforcing tour quota via Tour Management ACL) and then records & confirms the payment.
+   * - When no active subscription exists, creates a pending payment and confirms it via
+   *   POST /payments/{id}/confirmations so PaymentCompletedEvent automatically activates the subscription.
+   *
    * @param plan
    */
   subscribeToPlan(plan: Plan): void {
@@ -167,57 +178,35 @@ export class SubscriptionStore {
     const agencyId = this.currentAgencyId();
     const existingSub = this.currentSubscription();
 
-    const timestamp = new Date().toISOString();
-
-    if (existingSub) {
-      // Update existing subscription
-      existingSub.planId = plan.id;
-      existingSub.status = SubscriptionStatus.ACTIVE;
-      existingSub.activatedAt = timestamp;
+    if (existingSub && existingSub.status === SubscriptionStatus.ACTIVE) {
+      if (existingSub.planId === plan.id) {
+        this.loadingSignal.set(false);
+        return;
+      }
 
       this.api
-        .updateSubscription(existingSub)
-        .pipe(retry(2))
+        .changeSubscriptionPlan(existingSub.id, plan.id)
+        .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: (updated) => {
             this.subscriptionsSignal.update((subs) =>
               subs.map((s) => (s.id === updated.id ? updated : s)),
             );
-            this.recordPayment(agencyId, plan.id, plan.priceAmount, plan.priceCurrency);
+            this.recordAndConfirmPayment(agencyId, plan.id, plan.priceAmount, plan.priceCurrency, false);
           },
           error: (err) => {
-            this.errorSignal.set(this.formatError(err, 'Failed to update subscription'));
+            this.errorSignal.set(this.formatError(err, 'Failed to change subscription plan'));
             this.loadingSignal.set(false);
           },
         });
     } else {
-      // Create new subscription
-      const newSub = new Subscription({
-        id: Date.now(),
-        agencyId,
-        planId: plan.id,
-        status: SubscriptionStatus.ACTIVE,
-        activatedAt: timestamp,
-      });
-
-      this.api
-        .createSubscription(newSub)
-        .pipe(retry(2))
-        .subscribe({
-          next: (created) => {
-            this.subscriptionsSignal.update((subs) => [...subs, created]);
-            this.recordPayment(agencyId, plan.id, plan.priceAmount, plan.priceCurrency);
-          },
-          error: (err) => {
-            this.errorSignal.set(this.formatError(err, 'Failed to create subscription'));
-            this.loadingSignal.set(false);
-          },
-        });
+      // Create pending payment -> confirm -> backend PaymentCompletedEvent activates subscription
+      this.recordAndConfirmPayment(agencyId, plan.id, plan.priceAmount, plan.priceCurrency, true);
     }
   }
 
   /**
-   * Cancels the active subscription with an optional reason.
+   * Cancels the active subscription via POST /subscriptions/{id}/cancel.
    * @param reason Optional feedback reason for cancellation.
    */
   cancelSubscription(reason?: string): void {
@@ -227,14 +216,9 @@ export class SubscriptionStore {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
 
-    sub.cancel();
-    if (reason) {
-      console.info(`[SubscriptionStore] Subscription ${sub.id} cancelled with reason: ${reason}`);
-    }
-
     this.api
-      .updateSubscription(sub)
-      .pipe(retry(2))
+      .cancelSubscription(sub.id, reason)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {
           this.subscriptionsSignal.update((subs) =>
@@ -250,30 +234,44 @@ export class SubscriptionStore {
   }
 
   /**
-   * Records a payment transaction for an agency.
+   * Records a pending payment and confirms it via POST /payments/{id}/confirmations.
    * @private
    */
-  private recordPayment(agencyId: number, planId: number, amount: number, currency: string): void {
+  private recordAndConfirmPayment(
+    agencyId: number,
+    planId: number,
+    amount: number,
+    currency: string,
+    reloadSubscriptionsAfterConfirm: boolean,
+  ): void {
     const newPayment = new Payment({
       id: Date.now(),
       agencyId,
       planId,
       amount,
       currency,
-      status: PaymentStatus.PAID,
+      status: PaymentStatus.PENDING,
       requestedAt: new Date().toISOString(),
     });
 
     this.api
       .createPayment(newPayment)
-      .pipe(retry(2))
+      .pipe(
+        retry(1),
+        switchMap((created) => this.api.confirmPayment(created.id)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: (created) => {
-          this.paymentsSignal.update((payments) => [...payments, created]);
-          this.loadingSignal.set(false);
+        next: (confirmed) => {
+          this.paymentsSignal.update((payments) => [...payments, confirmed]);
+          if (reloadSubscriptionsAfterConfirm) {
+            this.loadSubscriptions();
+          } else {
+            this.loadingSignal.set(false);
+          }
         },
         error: (err) => {
-          this.errorSignal.set(this.formatError(err, 'Payment succeeded but failed to record log'));
+          this.errorSignal.set(this.formatError(err, 'Failed to confirm payment'));
           this.loadingSignal.set(false);
         },
       });

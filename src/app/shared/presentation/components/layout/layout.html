@@ -19,7 +19,7 @@
     <app-language-switcher />
     <nav class="sidebar-nav" [attr.aria-label]="'shell.main_navigation' | translate">
       <span class="nav-caption">{{ 'shell.workspace' | translate }}</span>
-      @for (option of options(); track option.link) {
+      @for (option of visibleOptions(); track option.link) {
         <a
           mat-button
           [routerLink]="option.link"

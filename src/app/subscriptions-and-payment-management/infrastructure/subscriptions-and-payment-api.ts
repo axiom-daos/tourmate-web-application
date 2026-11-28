@@ -34,6 +34,10 @@ export class SubscriptionsAndPaymentApi extends BaseApi {
     this.subscriptionsEndpoint.create(subscription);
   updateSubscription = (subscription: Subscription): Observable<Subscription> =>
     this.subscriptionsEndpoint.update(subscription, subscription.id);
+  cancelSubscription = (subscriptionId: number, reason?: string): Observable<Subscription> =>
+    this.subscriptionsEndpoint.cancel(subscriptionId, reason);
+  changeSubscriptionPlan = (subscriptionId: number, newPlanId: number): Observable<Subscription> =>
+    this.subscriptionsEndpoint.changePlan(subscriptionId, newPlanId);
   deleteSubscription = (id: number): Observable<void> => this.subscriptionsEndpoint.delete(id);
 
   // Payment operations
@@ -42,6 +46,8 @@ export class SubscriptionsAndPaymentApi extends BaseApi {
     this.paymentsEndpoint.getByAgencyId(agencyId);
   getPayment = (id: number): Observable<Payment> => this.paymentsEndpoint.getById(id);
   createPayment = (payment: Payment): Observable<Payment> => this.paymentsEndpoint.create(payment);
+  confirmPayment = (paymentId: number): Observable<Payment> =>
+    this.paymentsEndpoint.confirm(paymentId);
   updatePayment = (payment: Payment): Observable<Payment> =>
     this.paymentsEndpoint.update(payment, payment.id);
 }

@@ -8,7 +8,14 @@
     <div class="header-actions">
       <div class="agency-badge">
         <mat-icon>business</mat-icon>
-        <span>{{ 'subscription.agency' | translate }}: #{{ store.currentAgencyId() }}</span>
+        <span>
+          {{ 'subscription.agency' | translate }}:
+          @if (store.currentAgencyUsername(); as username) {
+            {{ username }} (#{{ store.currentAgencyId() }})
+          } @else {
+            #{{ store.currentAgencyId() }}
+          }
+        </span>
       </div>
       <button mat-flat-button type="button" class="btn-primary" (click)="navigateToPlans()">
         <mat-icon aria-hidden="true">upgrade</mat-icon> {{ 'subscription.explore_plans' | translate }}
@@ -288,7 +295,13 @@
             </div>
             <div class="receipt-meta-item">
               <span class="meta-label">{{ 'subscription.receipt_client' | translate }}</span>
-              <span class="meta-value">{{ 'subscription.agency' | translate }} #{{ store.currentAgencyId() }}</span>
+              <span class="meta-value">
+                @if (store.currentAgencyUsername(); as username) {
+                  {{ username }} (#{{ store.currentAgencyId() }})
+                } @else {
+                  {{ 'subscription.agency' | translate }} #{{ store.currentAgencyId() }}
+                }
+              </span>
             </div>
             <div class="receipt-meta-item">
               <span class="meta-label">{{ 'subscription.status' | translate }}</span>
