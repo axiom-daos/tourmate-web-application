@@ -89,7 +89,7 @@
             <mat-select formControlName="userId" required>
               @for (user of users(); track user.id) {
                 <mat-option [value]="user.id">
-                  {{ user.firstName }} {{ user.lastName }}
+                  {{ userDisplayName(user.id) }}
                 </mat-option>
               }
             </mat-select>

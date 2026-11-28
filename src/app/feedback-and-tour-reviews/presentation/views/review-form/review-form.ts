@@ -21,6 +21,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { ReviewInput, ReviewItem, ReviewStore } from '../../../application/review.store';
 import { IamStore } from '../../../../iam/application/iam.store';
+import { ProfilesStore } from '../../../../profiles/application/profiles.store';
 import { TourManagementStore } from '../../../../tour-management/application/tour-management-store';
 
 function minimumTrimmedLength(length: number): ValidatorFn {
@@ -73,6 +74,7 @@ export class ReviewForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly reviewStore = inject(ReviewStore);
   private readonly iamStore = inject(IamStore);
+  private readonly profilesStore = inject(ProfilesStore);
   private readonly tourStore = inject(TourManagementStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -131,6 +133,7 @@ export class ReviewForm implements OnInit {
   }
 
   ngOnInit(): void {
+    this.profilesStore.ensureLoaded();
     const idParam = this.route.snapshot.paramMap.get('id');
 
     if (idParam === null) {
@@ -192,11 +195,15 @@ export class ReviewForm implements OnInit {
   }
 
   userDisplayName(userId: number): string {
-    const user = this.users().find((item) => Number(item.id) === Number(userId));
+    const profile = this.profilesStore
+      .profiles()
+      .find((item) => Number(item.userId) === Number(userId));
+    if (profile) {
+      return profile.fullName;
+    }
 
-    return user
-      ? `${user.firstName} ${user.lastName}`.trim()
-      : `${this.t('reviews.unknown_user')} (#${userId})`;
+    const user = this.users().find((item) => Number(item.id) === Number(userId));
+    return user ? user.username : `${this.t('reviews.unknown_user')} (#${userId})`;
   }
 
   tourDisplayName(tourId: number): string {

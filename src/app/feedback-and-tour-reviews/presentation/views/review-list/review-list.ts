@@ -13,6 +13,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { ReviewStore } from '../../../application/review.store';
 import { IamStore } from '../../../../iam/application/iam.store';
+import { ProfilesStore } from '../../../../profiles/application/profiles.store';
 import { TourManagementStore } from '../../../../tour-management/application/tour-management-store';
 
 @Component({
@@ -28,6 +29,7 @@ export class ReviewList implements OnInit {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly iamStore = inject(IamStore);
+  private readonly profilesStore = inject(ProfilesStore);
   private readonly tourStore = inject(TourManagementStore);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
@@ -53,6 +55,7 @@ export class ReviewList implements OnInit {
   }
 
   ngOnInit(): void {
+    this.profilesStore.ensureLoaded();
     this.reviewStore.loadData();
   }
 
@@ -100,9 +103,15 @@ export class ReviewList implements OnInit {
   }
 
   reviewerName(userId: number): string {
-    const user = this.iamStore.users().find((item) => Number(item.id) === Number(userId));
+    const profile = this.profilesStore
+      .profiles()
+      .find((item) => Number(item.userId) === Number(userId));
+    if (profile) {
+      return profile.fullName;
+    }
 
-    return user ? `${user.firstName} ${user.lastName}`.trim() : this.t('reviews.unknown_user');
+    const user = this.iamStore.users().find((item) => Number(item.id) === Number(userId));
+    return user ? user.username : this.t('reviews.unknown_user');
   }
 
   tourName(tourId: number): string {
