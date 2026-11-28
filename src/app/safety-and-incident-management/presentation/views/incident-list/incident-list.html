@@ -5,6 +5,7 @@
     <p>{{ 'incidents.list_description' | translate }}</p>
   </div>
   <div class="header-actions">
+    <span class="role-badge">{{ roleContext.capabilities().label }}</span>
     <a mat-stroked-button type="button" routerLink="/safety-and-incident-management/dashboard">
       {{ 'incidents.safety.dashboard_title' | translate }}
     </a>
@@ -20,9 +21,11 @@
         {{ (store.syncing() ? 'incidents.syncing' : 'incidents.sync_pending') | translate: { count: store.pendingSyncIncidents().length } }}
       </button>
     }
-    <button mat-flat-button type="button" class="new-incident-btn" (click)="navigateToNew()">
-      <mat-icon aria-hidden="true">add</mat-icon>{{ 'incidents.new' | translate }}
-    </button>
+    @if (roleContext.capabilities().canCreateIncident) {
+      <button mat-flat-button type="button" class="new-incident-btn" (click)="navigateToNew()">
+        <mat-icon aria-hidden="true">add</mat-icon>{{ 'incidents.new' | translate }}
+      </button>
+    }
   </div>
 </section>
 
@@ -92,22 +95,26 @@
       <ng-container matColumnDef="actions">
         <th mat-header-cell *matHeaderCellDef>{{ 'incidents.actions' | translate }}</th>
         <td mat-cell *matCellDef="let incident" class="actions-cell">
-          <button mat-stroked-button type="button" class="edit-action" (click)="editIncident(incident.id!)">
-            {{ 'incidents.edit' | translate }}
-          </button>
+          @if (roleContext.capabilities().canEditIncident) {
+            <button mat-stroked-button type="button" class="edit-action" (click)="editIncident(incident.id!)">
+              {{ 'incidents.edit' | translate }}
+            </button>
+          }
           @if (incident.status !== 'RESOLVED' && incident.status !== 'CLOSED') {
             <button mat-flat-button type="button" class="resolve-action" (click)="resolveIncident(incident)">
               {{ 'incidents.resolve' | translate }}
             </button>
           }
-          <button
-            mat-icon-button
-            type="button"
-            [attr.aria-label]="'incidents.delete' | translate"
-            (click)="deleteIncident(incident.id!)"
-          >
-            <mat-icon aria-hidden="true">delete</mat-icon>
-          </button>
+          @if (roleContext.canDeleteIncident()) {
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-label]="'incidents.delete' | translate"
+              (click)="deleteIncident(incident.id!)"
+            >
+              <mat-icon aria-hidden="true">delete</mat-icon>
+            </button>
+          }
         </td>
       </ng-container>
 
@@ -116,7 +123,7 @@
     </table>
   </div>
 
-  @if (!store.loading() && !store.error() && store.incidents().length === 0) {
+  @if (!store.loading() && !store.error() && store.visibleIncidents().length === 0) {
     <div class="empty-state">
       <mat-icon>verified_user</mat-icon>
       <strong>{{ 'incidents.empty_title' | translate }}</strong>

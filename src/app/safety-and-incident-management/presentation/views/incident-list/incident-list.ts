@@ -10,6 +10,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe } from '@ngx-translate/core';
 import { TranslateService } from '@ngx-translate/core';
 import { IncidentStore } from '../../../application/incident.store';
+import { SafetyRoleContext } from '../../../application/safety-role.context';
 import { Incident } from '../../../domain/model/aggregates/incident.entity';
 
 /**
@@ -36,6 +37,7 @@ import { Incident } from '../../../domain/model/aggregates/incident.entity';
 })
 export class IncidentList {
   readonly store = inject(IncidentStore);
+  readonly roleContext = inject(SafetyRoleContext);
   protected router = inject(Router);
   private readonly translate = inject(TranslateService);
 
@@ -53,7 +55,7 @@ export class IncidentList {
   readonly paginator = viewChild(MatPaginator);
 
   readonly dataSource = computed(() => {
-    const source = new MatTableDataSource(this.store.incidents());
+    const source = new MatTableDataSource(this.store.visibleIncidents());
     const sort = this.sort();
     if (sort) {
       source.sort = sort;
