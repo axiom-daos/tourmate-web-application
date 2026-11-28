@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LanguageSwitcher } from '../language-switcher/language-switcher';
 import { FooterContent } from '../footer-content/footer-content';
+import { AuthStorage } from '../../../../iam/infrastructure/auth-storage';
 import {
   MatSidenav,
   MatSidenavContainer,
@@ -34,6 +35,11 @@ export class Layout {
     typeof window !== 'undefined' && window.innerWidth <= 760,
   );
   protected readonly sidebarOpen = signal(!this.isMobile());
+  protected readonly currentSession = AuthStorage.session;
+
+  protected signOut(): void {
+    AuthStorage.clear();
+  }
 
   /**
    * Array of navigation options using i18n translation keys.

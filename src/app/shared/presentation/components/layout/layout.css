@@ -240,6 +240,20 @@
   box-sizing: border-box;
 }
 
+.topbar-meta a[mat-stroked-button] {
+  min-height: 36px;
+  border-color: var(--tm-border) !important;
+  border-radius: 999px !important;
+  color: var(--tm-forest) !important;
+  background: var(--tm-surface);
+  font-weight: 650;
+}
+
+.topbar-meta button[mat-button] {
+  min-height: 36px;
+  color: var(--muted) !important;
+}
+
 .menu-button {
   color: var(--tm-forest);
 }

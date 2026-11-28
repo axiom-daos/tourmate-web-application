@@ -64,6 +64,21 @@
           <span class="status-dot" aria-hidden="true"></span>
           {{ 'shell.platform' | translate }}
         </span>
+        @if (currentSession(); as session) {
+          <a mat-stroked-button routerLink="/profiles">
+            <mat-icon aria-hidden="true">account_circle</mat-icon>
+            {{ session.username }}
+          </a>
+          <button mat-button type="button" (click)="signOut()">
+            <mat-icon aria-hidden="true">logout</mat-icon>
+            {{ 'iam.sign_out_btn' | translate }}
+          </button>
+        } @else {
+          <a mat-stroked-button routerLink="/iam/sign-in">
+            <mat-icon aria-hidden="true">login</mat-icon>
+            {{ 'iam.sign_in_btn' | translate }}
+          </a>
+        }
         @if (isMobile()) {
           <app-language-switcher class="topbar-language" />
         }

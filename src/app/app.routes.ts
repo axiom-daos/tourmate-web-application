@@ -24,6 +24,8 @@ const feedbackReviewRoutes = () =>
   import('./feedback-and-tour-reviews/feedback-review.routes').then((m) => m.FEEDBACK_REVIEW_ROUTES);
 const profilesRoutes = () =>
   import('./profiles/presentation/profiles.routes').then((m) => m.profilesRoutes);
+const iamRoutes = () =>
+  import('./iam/presentation/iam.routes').then((m) => m.iamRoutes);
 
 const baseTitle = 'Tour Mate';
 
@@ -40,6 +42,7 @@ export const routes: Routes = [
   },
   { path: 'feedback-and-tour-reviews', loadChildren: feedbackReviewRoutes },
   { path: 'profiles', loadChildren: profilesRoutes, title: `${baseTitle} - My Profile` },
+  { path: 'iam', loadChildren: iamRoutes, title: `${baseTitle} - Account` },
   { path: '', redirectTo: '/home', pathMatch: 'full' },
   { path: '**', loadComponent: pageNotFound, title: `${baseTitle} - Page Not Found` },
 ];
