@@ -1,21 +1,27 @@
 import {BaseEntity} from '../../../shared/domain/model/base-entity';
 import {TourDetails} from './tour-details.entity';
+import { Checkpoint } from './checkpoint.entity';
 
 export class Tour implements BaseEntity {
+  #id: number;
+  #agencyId: number;
+  #details: TourDetails;
+  #status: string;
+  #checkpoints: Checkpoint[];
 
-  #id: number
-  #agencyId: number
-  #details: TourDetails
-  #status: string
-
-  constructor(tour: { id: number, agencyId: number, details: TourDetails, status: string }) {
-
-    this.#id = tour.id
-    this.#agencyId = tour.agencyId
-    this.#details = tour.details
-    this.#status = tour.status
+  constructor(tour: {
+    id: number;
+    agencyId: number;
+    details: TourDetails;
+    status: string;
+    checkpoints?: Checkpoint[];
+  }) {
+    this.#id = tour.id;
+    this.#agencyId = tour.agencyId;
+    this.#details = tour.details;
+    this.#status = tour.status;
+    this.#checkpoints = tour.checkpoints ?? [];
   }
-
 
   get id(): number {
     return this.#id;
@@ -47,5 +53,13 @@ export class Tour implements BaseEntity {
 
   set status(value: string) {
     this.#status = value;
+  }
+
+  get checkpoints(): Checkpoint[] {
+    return this.#checkpoints;
+  }
+  
+  set checkpoints(value: Checkpoint[]) {
+    this.#checkpoints = value;
   }
 }
