@@ -577,7 +577,7 @@ export class TourMonitoringStore {
 
   private getFallbackCheckpoints(tourId: number): Checkpoint[] {
     const items = FALLBACK_CHECKPOINTS_BY_TOUR[Number(tourId)] ?? [];
-    return items.map(cp => new Checkpoint({...cp, tourId: Number(tourId)}));
+    return items.map(cp => new Checkpoint({...cp}));
   }
 
   loadScheduleStartCoordinates(scheduleId: number): void {
