@@ -18,6 +18,8 @@ import {MatButtonToggle, MatButtonToggleGroup} from '@angular/material/button-to
 import {DatePipe} from '@angular/common';
 import {TourManagementStore} from '../../../application/tour-management-store';
 import {Router} from '@angular/router';
+import { TourSchedule } from '../../../domain/model/tour-schedule.entity';
+import { MatTooltip } from '@angular/material/tooltip';
 
 @Component({
   imports: [
@@ -41,54 +43,66 @@ import {Router} from '@angular/router';
     MatPaginator,
     MatButtonToggleGroup,
     MatButtonToggle,
-    DatePipe
+    DatePipe,
+    MatTooltip,
   ],
   selector: 'app-tour-schedule-list',
   styleUrl: './tour-schedule-list.css',
   templateUrl: './tour-schedule-list.html',
 })
 export class TourScheduleList {
+  protected readonly store: TourManagementStore = inject(TourManagementStore);
+  #router: Router = inject(Router);
 
-  protected readonly store: TourManagementStore = inject(TourManagementStore)
-  #router: Router = inject(Router)
+  protected readonly displayedColumns: string[] = [
+    'id',
+    'tourId',
+    'departureDateTime',
+    'maxCapacity',
+    'status',
+    'actions',
+  ];
+  protected readonly currentView = 'tour-schedules';
 
-  protected readonly displayedColumns: string[] = ['id', 'tourId', 'departureDateTime', 'maxCapacity', 'status','actions']
-  protected readonly currentView = 'tour-schedules'
-
-  protected readonly sort: Signal<MatSort | undefined> = viewChild(MatSort)
-  protected readonly paginator: Signal<MatPaginator | undefined> = viewChild(MatPaginator)
+  protected readonly sort: Signal<MatSort | undefined> = viewChild(MatSort);
+  protected readonly paginator: Signal<MatPaginator | undefined> = viewChild(MatPaginator);
 
   protected onViewChange(view: string): void {
-    if(view === 'tours') {
-      this.#router.navigate(['/management/tours']).then()
+    if (view === 'tours') {
+      this.#router.navigate(['/management/tours']).then();
     }
   }
 
   protected readonly dataSource = computed(() => {
-    const source = new MatTableDataSource(this.store.tourSchedules())
+    const source = new MatTableDataSource(this.store.tourSchedules());
 
-    const sort = this.sort()
-    if(sort) {
-      source.sort = sort
+    const sort = this.sort();
+    if (sort) {
+      source.sort = sort;
     }
 
-    const paginator = this.paginator()
-    if(paginator) {
-      source.paginator = paginator
+    const paginator = this.paginator();
+    if (paginator) {
+      source.paginator = paginator;
     }
 
-    return source
-  })
+    return source;
+  });
 
   protected navigateToNew(): void {
-    this.#router.navigate(['/management/tour-schedules/new']).then()
+    this.#router.navigate(['/management/tour-schedules/new']).then();
+  }
+
+  protected toggleStatus(tourSchedule: TourSchedule): void {
+    const next = tourSchedule.status === 'OPENED' ? 'CLOSED' : 'OPENED';
+    this.store.changeTourScheduleStatus(tourSchedule.id, next);
   }
 
   protected editTourSchedule(id: number): void {
-    this.#router.navigate(['/management/tour-schedules', id, 'edit']).then()
+    this.#router.navigate(['/management/tour-schedules', id, 'edit']).then();
   }
 
   protected deleteTourSchedule(id: number): void {
-    this.store.deleteTourSchedule(id)
+    this.store.deleteTourSchedule(id);
   }
 }

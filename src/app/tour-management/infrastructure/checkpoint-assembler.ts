@@ -1,6 +1,10 @@
 import { BaseAssembler } from '../../shared/infrastructure/base-assembler';
 import { Checkpoint } from '../domain/model/checkpoint.entity';
-import { CheckpointResource, CheckpointsResponse } from './checkpoint-response';
+import {
+  CheckpointResource,
+  CheckpointsResponse,
+  CreateCheckpointResource,
+} from './checkpoint-response';
 
 export class CheckpointAssembler
   implements BaseAssembler<Checkpoint, CheckpointResource, CheckpointsResponse>
@@ -8,11 +12,10 @@ export class CheckpointAssembler
   toEntityFromResource(resource: CheckpointResource): Checkpoint {
     return new Checkpoint({
       id: resource.id,
-      tourId: resource.tourId,
       name: resource.name,
-      latitude: resource.latitude,
-      longitude: resource.longitude,
-      orderIndex: resource.orderIndex,
+      latitude: resource.coordinates.x,
+      longitude: resource.coordinates.y,
+      orderIndex: resource.order,
       description: resource.description,
     });
   }
@@ -20,13 +23,24 @@ export class CheckpointAssembler
   toResourceFromEntity(entity: Checkpoint): CheckpointResource {
     return {
       id: entity.id,
-      tourId: entity.tourId,
       name: entity.name,
-      latitude: entity.latitude,
-      longitude: entity.longitude,
-      orderIndex: entity.orderIndex,
+      coordinates: {
+        x: entity.longitude,
+        y: entity.latitude
+      },
+      order: entity.orderIndex,
       description: entity.description,
     };
+  }
+
+  toRequestFromEntity(entity: Checkpoint): CreateCheckpointResource {
+    return {
+      name: entity.name,
+      x: entity.longitude,
+      y: entity.latitude,
+      order: entity.orderIndex,
+      description: entity.description
+    }
   }
 
   toEntitiesFromResponse(response: CheckpointsResponse): Checkpoint[] {

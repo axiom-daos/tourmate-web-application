@@ -77,6 +77,10 @@ export class TourList {
     return source
   })
 
+  protected viewCheckpoints(id: number) {
+    this.#router.navigate(['management/tours', id, 'checkpoints']).then()
+  }
+
   protected navigateToNew() {
     this.#router.navigate(['management/tours/new']).then()
   }

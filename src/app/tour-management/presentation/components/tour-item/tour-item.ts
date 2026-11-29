@@ -8,6 +8,7 @@ import {MatIcon} from '@angular/material/icon';
 import {LowerCasePipe} from '@angular/common';
 import {iterator} from 'rxjs/internal/symbol/iterator';
 import {MatTooltip} from '@angular/material/tooltip';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 
 
 
@@ -19,25 +20,29 @@ import {MatTooltip} from '@angular/material/tooltip';
     TranslatePipe,
     MatIcon,
     LowerCasePipe,
-    MatTooltip
+    MatTooltip,
+    MatButtonToggleGroup,
+    MatButtonToggle,
   ],
   selector: 'app-tour-item',
   styleUrl: './tour-item.css',
   templateUrl: './tour-item.html',
 })
 export class TourItem {
-
   readonly difficultyValues: Record<string, number> = {
     EASY: 1,
     MEDIUM: 2,
-    HARD: 3
-  }
+    HARD: 3,
+  };
 
-  readonly tour: InputSignal<Tour> = input.required<Tour>()
-  readonly imageUrl: InputSignal<string> = input.required<string>()
-  readonly difficultyLevel = computed(() => this.difficultyValues[this.tour().details.difficulty] ?? 1)
-  editTour: OutputEmitterRef<void> = output<void>()
-  deleteTour: OutputEmitterRef<void> = output<void>()
+  readonly tour: InputSignal<Tour> = input.required<Tour>();
+  readonly imageUrl: InputSignal<string> = input.required<string>();
+  readonly difficultyLevel = computed(
+    () => this.difficultyValues[this.tour().details.difficulty] ?? 1,
+  );
+  viewCheckpoints: OutputEmitterRef<void> = output<void>();
+  editTour: OutputEmitterRef<void> = output<void>();
+  deleteTour: OutputEmitterRef<void> = output<void>();
   protected readonly iterator = iterator;
   protected readonly Array = Array;
   protected readonly Tour = Tour;

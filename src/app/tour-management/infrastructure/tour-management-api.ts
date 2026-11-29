@@ -11,33 +11,46 @@ import {CheckpointsApiEndpoint} from './checkpoints-api-endpoint';
 
 @Service()
 export class TourManagementApi extends BaseApi {
+  #http: HttpClient = inject(HttpClient);
+  #toursEndpoint: ToursApiEndpoint = new ToursApiEndpoint(this.#http);
+  #tourSchedulesEndpoint: TourScheduleApiEndpoint = new TourScheduleApiEndpoint(this.#http);
+  #checkpointsEndpoint: CheckpointsApiEndpoint = new CheckpointsApiEndpoint(this.#http);
 
-  #http: HttpClient = inject(HttpClient)
-  #toursEndpoint: ToursApiEndpoint = new ToursApiEndpoint(this.#http)
-  #tourSchedulesEndpoint: TourScheduleApiEndpoint = new TourScheduleApiEndpoint(this.#http)
-  #checkpointsEndpoint: CheckpointsApiEndpoint = new CheckpointsApiEndpoint(this.#http)
+  getTours = (): Observable<Tour[]> => this.#toursEndpoint.getAll();
 
-  getTours = (): Observable<Tour[]> => this.#toursEndpoint.getAll()
+  getTour = (id: number): Observable<Tour> => this.#toursEndpoint.getById(id);
 
-  getTour = (id: number): Observable<Tour> => this.#toursEndpoint.getById(id)
+  createTour = (tour: Tour): Observable<Tour> => this.#toursEndpoint.create(tour);
 
-  createTour = (tour: Tour): Observable<Tour> => this.#toursEndpoint.create(tour)
+  updateTour = (tour: Tour): Observable<Tour> => this.#toursEndpoint.update(tour, tour.id);
 
-  updateTour = (tour: Tour): Observable<Tour> => this.#toursEndpoint.update(tour, tour.id)
+  changeTourStatus = (tourId: number, status: string): Observable<Tour> =>
+    this.#toursEndpoint.changeStatus(tourId, status);
 
-  deleteTour = (id: number): Observable<void> => this.#toursEndpoint.delete(id)
+  addCheckpoint = (tourId: number, checkpoint: Checkpoint): Observable<Tour> =>
+    this.#toursEndpoint.addCheckpoint(tourId, checkpoint)
 
-  getTourSchedules = (): Observable<TourSchedule[]> => this.#tourSchedulesEndpoint.getAll()
+  deleteCheckpoint = (tourId: number, checkpointId: number): Observable<number> =>
+    this.#toursEndpoint.deleteCheckpoint(tourId, checkpointId)
 
-  getTourSchedule = (id: number): Observable<TourSchedule> => this.#tourSchedulesEndpoint.getById(id)
+  deleteTour = (id: number): Observable<void> => this.#toursEndpoint.delete(id);
 
-  createTourSchedule = (tourSchedule: TourSchedule): Observable<TourSchedule> => this.#tourSchedulesEndpoint.create(tourSchedule)
+  getTourSchedules = (): Observable<TourSchedule[]> => this.#tourSchedulesEndpoint.getAll();
 
-  updateTourSchedule = (tourSchedule: TourSchedule): Observable<TourSchedule> => this.#tourSchedulesEndpoint.update(tourSchedule, tourSchedule.id)
+  getTourSchedule = (id: number): Observable<TourSchedule> =>
+    this.#tourSchedulesEndpoint.getById(id);
 
-  deleteTourSchedule = (id: number): Observable<void> => this.#tourSchedulesEndpoint.delete(id)
+  createTourSchedule = (tourSchedule: TourSchedule): Observable<TourSchedule> =>
+    this.#tourSchedulesEndpoint.create(tourSchedule);
+
+  updateTourSchedule = (tourSchedule: TourSchedule): Observable<TourSchedule> =>
+    this.#tourSchedulesEndpoint.update(tourSchedule, tourSchedule.id);
+
+  changeTourScheduleStatus = (tourScheduleId: number, status: string): Observable<TourSchedule> =>
+    this.#tourSchedulesEndpoint.changeStatus(tourScheduleId, status)
+
+  deleteTourSchedule = (id: number): Observable<void> => this.#tourSchedulesEndpoint.delete(id);
 
   getCheckpointsForTour = (tourId: number): Observable<Checkpoint[]> =>
-    this.#checkpointsEndpoint.getForTour(tourId)
-
+    this.#checkpointsEndpoint.getForTour(tourId);
 }

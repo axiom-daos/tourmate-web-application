@@ -1,0 +1,155 @@
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.eyebrow {
+  color: var(--tm-muted);
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.page-heading h2 {
+  margin: 5px 0 3px;
+  font-size: clamp(1.65rem, 3vw, 2.15rem);
+  letter-spacing: -0.045em;
+}
+
+.page-heading p {
+  margin: 0;
+  color: var(--tm-muted);
+}
+
+.cp-head-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.add-btn {
+  min-height: 42px;
+  padding-inline: 18px;
+  border-radius: 9px;
+  color: white !important;
+  background: var(--tm-forest) !important;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 16px;
+  padding-bottom: 18px;
+}
+
+.stop:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: 40px;
+  bottom: 0;
+  width: 2px;
+  background: var(--tm-border);
+}
+
+.marker {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--tm-forest);
+  color: white;
+  font-weight: 800;
+  font-size: 0.95rem;
+  z-index: 1;
+}
+
+.stop-card {
+  padding: 16px 18px;
+  border: 1px solid var(--tm-border);
+  border-radius: 14px;
+  background: var(--tm-surface);
+  transition: border-color 0.15s;
+}
+
+.stop-card:hover {
+  border-color: var(--tm-forest);
+}
+
+.stop-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.stop-top h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
+}
+
+.stop-acts {
+  display: flex;
+  margin-right: -8px;
+}
+
+.stop-desc {
+  margin: 6px 0 12px;
+  color: var(--tm-muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.coords {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--tm-muted);
+}
+
+.coords mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 48px 24px;
+  border: 1.5px dashed var(--tm-border);
+  border-radius: 14px;
+  text-align: center;
+  background: var(--tm-surface);
+}
+
+empty mat-icon {
+  font-size: 40px;
+  width: 40px;
+  height: 40px;
+  color: var(--tm-muted);
+}
+
+.empty h3 {
+  margin: 8px 0 0;
+}
+
+.empty p {
+  margin: 0;
+  color: var(--tm-muted);
+}

@@ -9,7 +9,7 @@ export class TourScheduleAssembler implements BaseAssembler<TourSchedule, TourSc
           {
             id: resource.id,
             tourId: resource.tourId,
-            departureDateTime: resource.departureDatetime,
+            departureDateTime: resource.departureDateTime,
             maxCapacity: resource.maxCapacity,
             status: resource.status
           }
@@ -18,13 +18,13 @@ export class TourScheduleAssembler implements BaseAssembler<TourSchedule, TourSc
 
 
     toResourceFromEntity(entity: TourSchedule): TourScheduleResource {
-
       return {
         id: entity.id,
         tourId: entity.tourId,
-        departureDatetime: entity.departureDateTime,
+        departureDateTime: entity.departureDateTime,
         maxCapacity: entity.maxCapacity,
-        status: entity.status
+        status: entity.status,
+        participants: []
       }
     }
 
