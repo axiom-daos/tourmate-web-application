@@ -1,0 +1,51 @@
+<section class="page-heading">
+  <div>
+    <span class="eyebrow">{{ 'option.management' | translate }}</span>
+    <h2>{{ 'tours.checkpoints_list_title' | translate }}</h2>
+    <p>{{ 'tours.checkpoints_page_description' | translate }}</p>
+  </div>
+
+  <div class="cp-head-actions">
+    <button mat-button (click)="back()">
+      {{ 'tours.back' | translate }}
+    </button>
+    <button mat-raised-button class="add-btn" (click)="navigateToNew()">
+      <mat-icon>add</mat-icon>
+      {{ 'tours.add_checkpoint' | translate }}
+    </button>
+  </div>
+
+</section>
+
+@if (checkpoints().length === 0) {
+  <div class="empty">
+    <mat-icon>place</mat-icon>
+    <h3>{{ 'tours.checkpoints_empty_title' | translate }}</h3>
+    <p>{{ 'tours.checkpoints_empty_description' | translate }}</p>
+  </div>
+} @else {
+  <ol class="timeline">
+    @for (cp of checkpoints(); track cp.id) {
+      <li class="stop">
+        <span class="marker">{{ cp.orderIndex }}</span>
+
+        <article class="stop-card">
+          <div class="stop-top">
+            <h3>{{ cp.name }}</h3>
+            <div class="stop-acts">
+              <button mat-icon-button aria-label="Edit"><mat-icon>edit</mat-icon></button>
+              <button mat-icon-button aria-label="Delete" (click)="deleteThis(tourId, cp.id)"><mat-icon>delete</mat-icon></button>
+            </div>
+          </div>
+
+          <p class="stop-desc">{{ cp.description }}</p>
+
+          <span class="coords">
+            <mat-icon>location_on</mat-icon>
+            {{ cp.latitude }}, {{ cp.longitude }}
+          </span>
+        </article>
+      </li>
+    }
+  </ol>
+}
