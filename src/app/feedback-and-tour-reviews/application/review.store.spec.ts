@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of, Subject, throwError } from 'rxjs';
 
 import { ReviewStore } from './review.store';
+import { AuthStorage } from '../../iam/infrastructure/auth-storage';
+import { UserRole } from '../../iam/domain/model/value-object/user-role';
 import { Review } from '../domain/model/aggregates/review.entity';
 import { Comment } from '../domain/model/aggregates/comment.entity';
 
@@ -13,12 +15,25 @@ import { CommentApi } from '../infrastructure/comment-api';
  * Pruebas unitarias de ReviewStore.
  *
  * Verifican las operaciones CRUD y las reglas
- * de negocio utilizando MockAPI simuladas.
+ * de negocio utilizando APIs simuladas.
  *
  * No se hacen peticiones HTTP reales.
  */
 describe('ReviewStore', () => {
   let store: ReviewStore;
+
+  function autenticar(userId = 2, role = UserRole.TOURIST): void {
+    AuthStorage.save({
+      id: userId,
+      username: `user-${userId}`,
+      token: 'test-token',
+      roles: [role],
+    });
+  }
+
+  afterEach(() => {
+    AuthStorage.clear();
+  });
 
   // Fechas fijas para comprobar su conservación.
   const fechaReview = '2026-11-08T12:00:00Z';
@@ -96,6 +111,8 @@ describe('ReviewStore', () => {
    */
   beforeEach(() => {
     vi.resetAllMocks();
+    AuthStorage.clear();
+    autenticar();
 
     reviewApiMock.getReviews.mockReturnValue(of([]));
     commentApiMock.getComments.mockReturnValue(of([]));
@@ -215,7 +232,7 @@ describe('ReviewStore', () => {
       },
     });
 
-    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe('La calificación debe estar entre 0 y 5.');
 
     expect(reviewApiMock.getReviews).not.toHaveBeenCalled();
 
@@ -245,10 +262,10 @@ describe('ReviewStore', () => {
 
   /**
    * PRUEBA 8:
-   * Rechaza duplicados que están en MockAPI,
+   * Rechaza duplicados que están en la API REST,
    * aunque todavía no estén cargados en pantalla.
    */
-  it('8. impide duplicados que existen en MockAPI aunque la lista local esté vacía', () => {
+  it('8. impide duplicados que existen en la API REST aunque la lista local esté vacía', () => {
     reviewApiMock.getReviews.mockReturnValue(of([crearResena()]));
 
     let error: unknown;
@@ -272,6 +289,7 @@ describe('ReviewStore', () => {
    * reseñar el mismo tour.
    */
   it('9. admite usuarios distintos en un mismo tour', () => {
+    autenticar(9);
     reviewApiMock.getReviews.mockReturnValue(of([crearResena()]));
 
     reviewApiMock.createReview.mockReturnValue(of(crearResena(20, 3, 9, 3)));
@@ -415,7 +433,7 @@ describe('ReviewStore', () => {
         },
       });
 
-    expect((error as Error).message).toContain('No se puede cambiar el usuario ni el tour');
+    expect((error as Error).message).toBe('reviews.access_denied');
 
     expect(reviewApiMock.updateReview).not.toHaveBeenCalled();
 
@@ -523,6 +541,8 @@ describe('ReviewStore', () => {
   it('17. elimina los comentarios asociados y después la reseña', () => {
     cargarResena();
 
+    reviewApiMock.getReview.mockReturnValue(of(crearResena()));
+
     commentApiMock.getComments.mockReturnValue(of([crearComentario()]));
 
     commentApiMock.deleteComment.mockReturnValue(of(void 0));
@@ -548,6 +568,8 @@ describe('ReviewStore', () => {
   it('18. conserva la reseña en la lista si falla su eliminación', () => {
     cargarResena();
 
+    reviewApiMock.getReview.mockReturnValue(of(crearResena()));
+
     commentApiMock.getComments.mockReturnValue(of([]));
 
     reviewApiMock.deleteReview.mockReturnValue(throwError(() => new Error('Error del servidor')));
@@ -567,5 +589,102 @@ describe('ReviewStore', () => {
     expect(store.reviews()).toHaveLength(1);
 
     expect(store.loading()).toBe(false);
+  });
+
+  it('19. impide publicar sin una sesión autenticada', () => {
+    AuthStorage.clear();
+    let error: unknown;
+
+    store.addReview(input()).subscribe({ error: (e) => { error = e; } });
+
+    expect((error as Error).message).toBe('reviews.access_denied');
+    expect(reviewApiMock.createReview).not.toHaveBeenCalled();
+  });
+
+  it.each([UserRole.ADMIN, UserRole.AGENCY_OWNER, UserRole.GUIDE])(
+    '20. impide publicar con el rol %s',
+    (role) => {
+      autenticar(2, role);
+      let error: unknown;
+
+      store.addReview(input()).subscribe({ error: (e) => { error = e; } });
+
+      expect((error as Error).message).toBe('reviews.access_denied');
+      expect(reviewApiMock.createReview).not.toHaveBeenCalled();
+    },
+  );
+
+  it('21. impide publicar con el identificador de otro turista', () => {
+    let error: unknown;
+    store.addReview({ ...input(), userId: 9 }).subscribe({
+      error: (e) => { error = e; },
+    });
+
+    expect((error as Error).message).toBe('reviews.access_denied');
+    expect(reviewApiMock.createReview).not.toHaveBeenCalled();
+  });
+
+  it('22. impide editar una reseña que pertenece a otro turista', () => {
+    autenticar(9);
+    reviewApiMock.getReview.mockReturnValue(of(crearResena()));
+    let error: unknown;
+
+    store.updateReview({ id: 1, ...input(), userId: 9 }).subscribe({
+      error: (e) => { error = e; },
+    });
+
+    expect((error as Error).message).toBe('reviews.access_denied');
+    expect(reviewApiMock.getReview).toHaveBeenCalledWith(1);
+    expect(reviewApiMock.updateReview).not.toHaveBeenCalled();
+    expect(commentApiMock.updateComment).not.toHaveBeenCalled();
+  });
+
+  it('23. impide eliminar una reseña que pertenece a otro turista', () => {
+    autenticar(9);
+    reviewApiMock.getReview.mockReturnValue(of(crearResena()));
+    let error: unknown;
+
+    store.deleteReviewRequest(1).subscribe({ error: (e) => { error = e; } });
+
+    expect((error as Error).message).toBe('reviews.access_denied');
+    expect(reviewApiMock.getReview).toHaveBeenCalledWith(1);
+    expect(reviewApiMock.deleteReview).not.toHaveBeenCalled();
+    expect(commentApiMock.deleteComment).not.toHaveBeenCalled();
+  });
+
+  it('24. calcula cantidad, promedio y distribución de estrellas por tour', () => {
+    reviewApiMock.getReviews.mockReturnValue(of([
+      crearResena(1, 0, 2, 3),
+      crearResena(2, 5, 9, 3),
+      crearResena(3, 4, 10, 4),
+    ]));
+    store.loadData();
+
+    expect(store.tourReviewStatistics()).toEqual([
+      { tourId: 3, reviewCount: 2, averageRating: 2.5, distribution: [1, 0, 0, 0, 0, 1] },
+      { tourId: 4, reviewCount: 1, averageRating: 4, distribution: [0, 0, 0, 0, 1, 0] },
+    ]);
+  });
+
+  it('25. actualiza las estadísticas al editar y eliminar una reseña', () => {
+    expect(store.tourReviewStatistics()).toEqual([]);
+    cargarResena();
+    expect(store.tourReviewStatistics()[0].averageRating).toBe(5);
+
+    reviewApiMock.getReview.mockReturnValue(of(crearResena()));
+    reviewApiMock.updateReview.mockReturnValue(of(crearResena(1, 0)));
+    commentApiMock.updateComment.mockReturnValue(of(crearComentario()));
+    store.updateReview({ id: 1, ...input(0) }).subscribe();
+
+    expect(store.tourReviewStatistics()).toEqual([
+      { tourId: 3, reviewCount: 1, averageRating: 0, distribution: [1, 0, 0, 0, 0, 0] },
+    ]);
+
+    reviewApiMock.getReview.mockReturnValue(of(crearResena(1, 0)));
+    commentApiMock.deleteComment.mockReturnValue(of(void 0));
+    reviewApiMock.deleteReview.mockReturnValue(of(void 0));
+    store.deleteReviewRequest(1).subscribe();
+
+    expect(store.tourReviewStatistics()).toEqual([]);
   });
 });

@@ -20,6 +20,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { ReviewInput, ReviewItem, ReviewStore } from '../../../application/review.store';
+import { canManageReview, reviewTouristId } from '../../../application/review-access';
 import { IamStore } from '../../../../iam/application/iam.store';
 import { ProfilesStore } from '../../../../profiles/application/profiles.store';
 import { TourManagementStore } from '../../../../tour-management/application/tour-management-store';
@@ -95,12 +96,13 @@ export class ReviewForm implements OnInit {
   private createdAt: string | null = null;
 
   readonly users = this.iamStore.users;
+  readonly currentTouristId = reviewTouristId;
   readonly tours = this.tourStore.tours;
 
   // null: sin calificar. 0: calificación válida.
   reviewForm: FormGroup = this.fb.group({
     tourId: [null, [Validators.required, Validators.min(1)]],
-    userId: [null, [Validators.required, Validators.min(1)]],
+    userId: [{ value: null, disabled: true }],
     rating: [null, [Validators.required, Validators.min(0), Validators.max(5), integerRating()]],
     comment: ['', [minimumTrimmedLength(5)]],
   });
@@ -116,6 +118,10 @@ export class ReviewForm implements OnInit {
 
   private translateError(error: unknown, fallbackKey: string): string {
     const message = error instanceof Error ? error.message : '';
+
+    if (message === 'reviews.access_denied') {
+      return this.t('reviews.access_denied');
+    }
 
     if (message.includes('ya ha dejado una reseña')) {
       return this.t('reviews.duplicate_review');
@@ -134,6 +140,14 @@ export class ReviewForm implements OnInit {
 
   ngOnInit(): void {
     this.profilesStore.ensureLoaded();
+    const touristId = this.currentTouristId();
+
+    if (touristId === null) {
+      this.errorMessage = this.t('reviews.access_denied');
+      return;
+    }
+
+    this.reviewForm.patchValue({ userId: touristId });
     const idParam = this.route.snapshot.paramMap.get('id');
 
     if (idParam === null) {
@@ -162,6 +176,12 @@ export class ReviewForm implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (review: ReviewItem) => {
+          if (!canManageReview(review.userId)) {
+            this.isLoadingReview = false;
+            this.errorMessage = this.t('reviews.access_denied');
+            return;
+          }
+
           this.fillForm(review);
           this.reviewLoaded = true;
           this.isLoadingReview = false;
@@ -203,6 +223,14 @@ export class ReviewForm implements OnInit {
     }
 
     const user = this.users().find((item) => Number(item.id) === Number(userId));
+    if (userId === this.currentTouristId()) {
+      return (
+        user?.username ??
+        this.iamStore.currentUsername() ??
+        `${this.t('reviews.unknown_user')} (#${userId})`
+      );
+    }
+
     return user ? user.username : `${this.t('reviews.unknown_user')} (#${userId})`;
   }
 
@@ -260,7 +288,12 @@ export class ReviewForm implements OnInit {
 
     const tourId = this.isEditMode ? (this.originalTourId ?? 0) : Number(values.tourId);
 
-    const userId = this.isEditMode ? (this.originalUserId ?? 0) : Number(values.userId);
+    const userId = this.currentTouristId();
+
+    if (userId === null || (this.isEditMode && userId !== this.originalUserId)) {
+      this.errorMessage = this.t('reviews.access_denied');
+      return;
+    }
 
     const rating = values.rating === null || values.rating === '' ? null : Number(values.rating);
 
