@@ -5,49 +5,82 @@
     <p>{{ 'tour_schedules.form_description' | translate }}</p>
   </header>
 
-  <form class="form-card" [formGroup]="form" (ngSubmit)="submit()">
-    <div class="form-grid">
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'tour_schedules.tour_id' | translate }}</mat-label>
-        <input matInput type="number" formControlName="tourId" required>
-        @if (form.get('tourId')?.touched && form.get('tourId')!.hasError('required')) {
-          <mat-error>{{ 'tour_schedules.error.tour_id_required' | translate }}</mat-error>
-        }
-      </mat-form-field>
+  @if (isEdit) {
 
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'tour_schedules.departure_date_time' | translate }}</mat-label>
-        <input matInput type="datetime-local" formControlName="departureDateTime" required>
-        @if (form.get('departureDateTime')?.touched && form.get('departureDateTime')!.hasError('required')) {
-          <mat-error>{{ 'tour_schedules.error.departure_date_time_required' | translate }}</mat-error>
-        }
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'tour_schedules.max_capacity' | translate }}</mat-label>
-        <input matInput type="number" formControlName="maxCapacity" required>
-        @if (form.get('maxCapacity')?.touched && form.get('maxCapacity')!.hasError('required')) {
-          <mat-error>{{ 'tour_schedules.error.max_capacity_required' | translate }}</mat-error>
-        }
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>{{ 'tour_schedules.status' | translate }}</mat-label>
-        <mat-select formControlName="status">
-          @for (state of status; track state) {
-            <mat-option [value]="state">{{ state }}</mat-option>
+    <form class="form-card" [formGroup]="editForm" (ngSubmit)="submitEdit()">
+      <div class="form-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'tour_schedules.departure_date_time' | translate }}</mat-label>
+          <input matInput type="datetime-local" formControlName="departureDateTime" required>
+          @if (editForm.get('departureDateTime')?.touched && editForm.get('departureDateTime')!.hasError('required')) {
+            <mat-error>{{ 'tour_schedules.error.departure_date_time_required' | translate }}</mat-error>
           }
-        </mat-select>
-      </mat-form-field>
-    </div>
+        </mat-form-field>
 
-    <div class="form-actions">
-      <button mat-button type="button" [routerLink]="['/management/tour-schedules']">
-        {{ 'common.cancel' | translate }}
-      </button>
-      <button mat-raised-button color="primary" type="submit" [disabled]="form.invalid">
-        {{ (isEdit ? 'tour_schedules.update' : 'tour_schedules.create') | translate }}
-      </button>
-    </div>
-  </form>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'tour_schedules.max_capacity' | translate }}</mat-label>
+          <input matInput type="number" formControlName="maxCapacity" required>
+          @if (editForm.get('maxCapacity')?.touched && editForm.get('maxCapacity')!.hasError('required')) {
+            <mat-error>{{ 'tour_schedules.error.max_capacity_required' | translate }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="form-actions">
+        <button mat-button type="button" [routerLink]="['/management/tour-schedules']">
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button mat-raised-button color="primary" type="submit" [disabled]="editForm.invalid">
+          {{ 'tour_schedules.update' | translate }}
+        </button>
+      </div>
+    </form>
+  } @else {
+
+    <form class="form-card" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="form-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'tour_schedules.tour_id' | translate }}</mat-label>
+          <input matInput type="number" formControlName="tourId" required>
+          @if (form.get('tourId')?.touched && form.get('tourId')!.hasError('required')) {
+            <mat-error>{{ 'tour_schedules.error.tour_id_required' | translate }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'tour_schedules.departure_date_time' | translate }}</mat-label>
+          <input matInput type="datetime-local" formControlName="departureDateTime" required>
+          @if (form.get('departureDateTime')?.touched && form.get('departureDateTime')!.hasError('required')) {
+            <mat-error>{{ 'tour_schedules.error.departure_date_time_required' | translate }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'tour_schedules.max_capacity' | translate }}</mat-label>
+          <input matInput type="number" formControlName="maxCapacity" required>
+          @if (form.get('maxCapacity')?.touched && form.get('maxCapacity')!.hasError('required')) {
+            <mat-error>{{ 'tour_schedules.error.max_capacity_required' | translate }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'tour_schedules.status' | translate }}</mat-label>
+          <mat-select formControlName="status">
+            @for (state of status; track state) {
+              <mat-option [value]="state">{{ state }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="form-actions">
+        <button mat-button type="button" [routerLink]="['/management/tour-schedules']">
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button mat-raised-button color="primary" type="submit" [disabled]="form.invalid">
+          {{ 'tour_schedules.create' | translate }}
+        </button>
+      </div>
+    </form>
+  }
 </section>
