@@ -6,8 +6,16 @@ export interface CheckpointResource extends BaseResource {
   coordinates: {
     x: number,
     y: number
-  },
+  }
   order: number
+  description: string
+}
+
+export interface CreateCheckpointResource {
+  name: string,
+  x: number,
+  y: number,
+  order: number,
   description: string
 }
 
