@@ -27,6 +27,12 @@ export class TourManagementApi extends BaseApi {
   changeTourStatus = (tourId: number, status: string): Observable<Tour> =>
     this.#toursEndpoint.changeStatus(tourId, status);
 
+  addCheckpoint = (tourId: number, checkpoint: Checkpoint): Observable<Tour> =>
+    this.#toursEndpoint.addCheckpoint(tourId, checkpoint)
+
+  deleteCheckpoint = (tourId: number, checkpointId: number): Observable<number> =>
+    this.#toursEndpoint.deleteCheckpoint(tourId, checkpointId)
+
   deleteTour = (id: number): Observable<void> => this.#toursEndpoint.delete(id);
 
   getTourSchedules = (): Observable<TourSchedule[]> => this.#tourSchedulesEndpoint.getAll();
@@ -39,6 +45,9 @@ export class TourManagementApi extends BaseApi {
 
   updateTourSchedule = (tourSchedule: TourSchedule): Observable<TourSchedule> =>
     this.#tourSchedulesEndpoint.update(tourSchedule, tourSchedule.id);
+
+  changeTourScheduleStatus = (tourScheduleId: number, status: string): Observable<TourSchedule> =>
+    this.#tourSchedulesEndpoint.changeStatus(tourScheduleId, status)
 
   deleteTourSchedule = (id: number): Observable<void> => this.#tourSchedulesEndpoint.delete(id);
 
