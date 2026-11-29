@@ -52,7 +52,7 @@
   <div class="cards-grid">
     @for (tour of store.tours(); track tour.id; let i = $index) {
 
-      <app-tour-item class="tour-enter" [tour]="tour" [imageUrl]="images[i % images.length]" (editTour)="editTour(tour.id)" (deleteTour)="deleteTour(tour.id)"></app-tour-item>
+      <app-tour-item class="tour-enter" [tour]="tour" [imageUrl]="images[i % images.length]" (viewCheckpoints)="viewCheckpoints(tour.id)" (editTour)="editTour(tour.id)" (deleteTour)="deleteTour(tour.id)"></app-tour-item>
 
     }
   </div>
