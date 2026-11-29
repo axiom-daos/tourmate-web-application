@@ -37,9 +37,12 @@
   </mat-card-content>
 
   <mat-card-actions class="footer-card">
-
     <div class="price">{{ tour().details.price.amount }} <small>{{ tour().details.price.currency }}</small></div>
     <div class="acts">
+      <button mat-icon-button (click)="viewCheckpoints.emit()" aria-label="Checkpoints">
+        <mat-icon>place</mat-icon>
+      </button>
+
       <button mat-icon-button (click)="editTour.emit()">
         <mat-icon>edit</mat-icon>
       </button>
@@ -47,6 +50,8 @@
         <mat-icon>delete</mat-icon>
       </button>
     </div>
-
   </mat-card-actions>
+
+
+
 </mat-card>
