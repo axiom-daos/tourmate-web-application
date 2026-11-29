@@ -4,6 +4,7 @@ import {Tour} from '../domain/model/tour.entity';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import { Observable, retry} from 'rxjs';
 import {TourSchedule} from '../domain/model/tour-schedule.entity';
+import { Checkpoint } from '../domain/model/checkpoint.entity';
 
 @Service()
 export class TourManagementStore {
@@ -64,6 +65,10 @@ export class TourManagementStore {
 
   getTourById = (id: number): Signal<Tour | undefined> => {
     return computed(() => id ? this.tours().find(t => t.id == id) : undefined)
+  }
+
+  getCheckpointsByTourId = (id: number): Signal<Checkpoint[] | undefined> => {
+    return computed(() => id ? this.tours().find(t => t.id == id)?.checkpoints : undefined);
   }
 
   getTourScheduleById = (id: number): Signal<TourSchedule | undefined> => {
@@ -143,6 +148,49 @@ export class TourManagementStore {
       })
   }
 
+  addCheckpoint = (tourId: number, checkpoint: Checkpoint): void => {
+    this.#loadingSignal.set(true);
+    this.#errorSignal.set(null);
+    this.tourManagementApi
+      .addCheckpoint(tourId, checkpoint)
+      .pipe(retry(2))
+      .subscribe({
+        next: (tour) => {
+          this.#toursSignal.update((tours) => tours.map((t) => (t.id === tour.id ? tour : t)));
+          this.#loadingSignal.set(false);
+          this.#errorSignal.set(null);
+        },
+        error: (err) => {
+          this.#errorSignal.set(this.#formatError(err, 'Failed to add checkpoint'));
+          this.#loadingSignal.set(false);
+        },
+      });
+  }
+
+  deleteCheckpoint = (tourId: number, checkpointId: number): void => {
+    this.#loadingSignal.set(true);
+    this.#errorSignal.set(null);
+    this.tourManagementApi.
+      deleteCheckpoint(tourId, checkpointId).pipe(retry(2)).subscribe({
+      next: () => {
+         this.#toursSignal.update(tours =>
+          tours.map(t =>
+            t.id === tourId ?
+              new Tour({
+                id: t.id,
+                agencyId: t.agencyId,
+                details: t.details,
+                status: t.status,
+                checkpoints: t.checkpoints.filter(c => c.id !== checkpointId)
+              }) : t))
+      },
+      error: (err) => {
+        this.#errorSignal.set(this.#formatError(err, 'Failed to add checkpoint'));
+        this.#loadingSignal.set(false);
+      },
+    })
+  }
+
   updateTourSchedule = (tourSchedule: TourSchedule): void => {
     this.#loadingSignal.set(true)
     this.#errorSignal.set(null)
@@ -157,6 +205,25 @@ export class TourManagementStore {
         this.#loadingSignal.set(false)
       }
     })
+  }
+
+  changeTourScheduleStatus = (tourSheduleId: number, status: string): void => {
+    this.#loadingSignal.set(true);
+    this.#errorSignal.set(null);
+    this.tourManagementApi
+      .changeTourScheduleStatus(tourSheduleId, status)
+      .pipe(retry(2))
+      .subscribe({
+        next: (tourSchedule) => {
+          this.#tourSchedulesSignal.update((tourSchedules) =>
+            tourSchedules.map((ts) => (ts.id === tourSchedule.id ? tourSchedule : ts)),
+          );
+        },
+        error: (err) => {
+          this.#errorSignal.set(this.#formatError(err, 'Failed to add checkpoint'));
+          this.#loadingSignal.set(false);
+        },
+      });
   }
 
   deleteTour = (id:number): void => {
