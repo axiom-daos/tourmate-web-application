@@ -5,6 +5,10 @@ import {TourAssembler} from './tour-assembler';
 import {HttpClient} from '@angular/common/http';
 import {environment} from '../../../environments/environment';
 import { map, Observable, throwError } from 'rxjs';
+import { Checkpoint } from '../domain/model/checkpoint.entity';
+import { CheckpointResource } from './checkpoint-response';
+import { CheckpointAssembler } from './checkpoint-assembler';
+import { inject } from '@angular/core';
 
 
 export class ToursApiEndpoint extends BaseApiEndpoint<
@@ -13,12 +17,35 @@ export class ToursApiEndpoint extends BaseApiEndpoint<
   ToursResponse,
   TourAssembler
 > {
+
+  private readonly checkpointAssembler = new CheckpointAssembler()
+
   constructor(http: HttpClient) {
     super(
       http,
       `${environment.toursApiBaseUrl + environment.tourmateProviderToursEndpointPath}`,
       new TourAssembler(),
     );
+  }
+
+
+
+  addCheckpoint(tourId: number, checkpoint: Checkpoint): Observable<Tour> {
+    return this.http.post<TourResource>(
+      environment.toursApiBaseUrl +
+      environment.tourmateProviderToursEndpointPath +
+      `/${tourId}/checkpoints`,
+      this.checkpointAssembler.toRequestFromEntity(checkpoint)
+    ).pipe(map(resource => this.assembler.toEntityFromResource(resource)))
+  }
+
+  deleteCheckpoint(tourId: number, checkpointId: number): Observable<number> {
+    return this.http.delete<number>(
+      environment.toursApiBaseUrl +
+      environment.tourmateProviderToursEndpointPath +
+      `/${tourId}/checkpoints/${checkpointId}`
+    )
+
   }
 
   changeStatus(tourId: number, status: string): Observable<Tour> {
