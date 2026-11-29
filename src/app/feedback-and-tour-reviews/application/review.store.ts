@@ -16,6 +16,7 @@ import { Review } from '../domain/model/aggregates/review.entity';
 import { Comment } from '../domain/model/aggregates/comment.entity';
 import { ReviewApi } from '../infrastructure/review-api';
 import { CommentApi } from '../infrastructure/comment-api';
+import { canManageReview, reviewTouristId } from './review-access';
 
 /**
  * Datos que combinan una reseña y su comentario
@@ -47,7 +48,7 @@ export interface ReviewInput {
 /**
  * Store de aplicación para reseñas turísticas.
  *
- * Coordina las operaciones con dos MockAPI:
+ * Coordina las operaciones con dos recursos de la API REST:
  * una de reseñas y otra de comentarios.
  *
  * Reglas:
@@ -80,6 +81,41 @@ export class ReviewStore {
   readonly error = this.errorSignal.asReadonly();
 
   readonly reviewCount = computed(() => this.reviews().length);
+
+  /**
+   * Calculates rating statistics for each reviewed tour.
+   */
+  readonly tourReviewStatistics = computed(() => {
+    const statistics = new Map<
+      number,
+      {
+        count: number;
+        total: number;
+        distribution: number[];
+      }
+    >();
+
+    for (const review of this.reviews()) {
+      const current = statistics.get(review.tourId) ?? {
+        count: 0,
+        total: 0,
+        distribution: [0, 0, 0, 0, 0, 0],
+      };
+
+      current.count++;
+      current.total += review.rating;
+      current.distribution[review.rating]++;
+
+      statistics.set(review.tourId, current);
+    }
+
+    return Array.from(statistics, ([tourId, data]) => ({
+      tourId,
+      reviewCount: data.count,
+      averageRating: data.total / data.count,
+      distribution: data.distribution,
+    }));
+  });
 
   /**
    * Actualiza el mensaje de error del Store.
@@ -123,7 +159,7 @@ export class ReviewStore {
 
   /**
    * Carga las reseñas y comentarios
-   * desde sus respectivas MockAPI.
+   * desde la API REST.
    */
   loadData(): void {
     this.loadingSignal.set(true);
@@ -192,6 +228,10 @@ export class ReviewStore {
    * La calificación puede ser de 0 a 5.
    */
   private validateInput(input: ReviewInput): void {
+    if (!canManageReview(input.userId)) {
+      throw new Error('reviews.access_denied');
+    }
+
     Review.validateIds(input.userId, input.tourId);
 
     Review.validateRating(input.rating);
@@ -210,7 +250,7 @@ export class ReviewStore {
   /**
    * Crea una reseña junto con su comentario.
    *
-   * Antes de crear, consulta MockAPI para
+   * Antes de crear, consulta la API REST para
    * comprobar si ya existe otra reseña del
    * mismo usuario para el mismo tour.
    */
@@ -246,9 +286,13 @@ export class ReviewStore {
       const createdAt = new Date().toISOString();
 
       // Comprobamos también las reseñas
-      // que realmente existen en MockAPI.
+      // que realmente existen en la API REST.
       return this.reviewApi.getReviews().pipe(
         switchMap((existingReviews) => {
+          if (!canManageReview(input.userId)) {
+            return throwError(() => new Error('reviews.access_denied'));
+          }
+
           const duplicated = existingReviews.some(
             (review) => review.userId === input.userId && review.tourId === input.tourId,
           );
@@ -321,7 +365,7 @@ export class ReviewStore {
    * - El contenido del comentario.
    *
    * El usuario y el tour se comprueban
-   * utilizando la reseña original de MockAPI.
+   * utilizando la reseña original de la API REST.
    */
   updateReview(input: ReviewInput): Observable<ReviewItem> {
     return defer(() => {
@@ -355,6 +399,10 @@ export class ReviewStore {
         comments: this.commentApi.getComments(),
       }).pipe(
         switchMap(({ original, comments }) => {
+          if (!canManageReview(original.userId)) {
+            return throwError(() => new Error('reviews.access_denied'));
+          }
+
           // No permitimos cambiar de usuario ni tour.
           if (original.userId !== input.userId || original.tourId !== input.tourId) {
             return throwError(
@@ -435,7 +483,18 @@ export class ReviewStore {
     this.errorSignal.set(null);
     this.loadingSignal.set(true);
 
-    return this.commentApi.getComments().pipe(
+    return defer(() => {
+      if (reviewTouristId() === null) {
+        return throwError(() => new Error('reviews.access_denied'));
+      }
+      return this.reviewApi.getReview(id);
+    }).pipe(
+      switchMap((review) => {
+        if (!canManageReview(review.userId)) {
+          return throwError(() => new Error('reviews.access_denied'));
+        }
+        return this.commentApi.getComments();
+      }),
       switchMap((comments) => {
         const related = comments.filter((comment) => comment.reviewId === id);
 

@@ -1,4 +1,3 @@
-
 <div class="review-shell">
 
   <header class="form-header">
@@ -45,7 +44,7 @@
         </div>
       }
 
-      <!-- Tour y usuario solo se seleccionan al crear -->
+      <!-- El tour se selecciona al crear; el autor proviene de la sesión. -->
       <div class="form-grid">
 
         <mat-form-field appearance="outline" class="full-width">
@@ -78,32 +77,11 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="full-width">
-          <mat-label>{{ 'reviews.select_client' | translate }}</mat-label>
-
-          @if (isEditMode) {
-            <input
-              matInput
-              [value]="userDisplayName(originalUserId ?? 0)"
-              readonly />
-          } @else {
-            <mat-select formControlName="userId" required>
-              @for (user of users(); track user.id) {
-                <mat-option [value]="user.id">
-                  {{ userDisplayName(user.id) }}
-                </mat-option>
-              }
-            </mat-select>
-          }
-
-          @if (
-            !isEditMode &&
-            reviewForm.get('userId')?.touched &&
-            reviewForm.get('userId')?.invalid
-            ) {
-            <mat-error>
-              {{ 'reviews.select_client_required' | translate }}
-            </mat-error>
-          }
+          <mat-label>{{ 'reviews.authenticated_author' | translate }}</mat-label>
+          <input
+            matInput
+            [value]="currentTouristId() === null ? '' : userDisplayName(currentTouristId() ?? 0)"
+            readonly />
         </mat-form-field>
 
       </div>
@@ -218,6 +196,8 @@
           type="submit"
           class="submit-btn"
           [disabled]="
+            currentTouristId() === null ||
+            (isEditMode && currentTouristId() !== originalUserId) ||
             reviewForm.invalid ||
             isSaving ||
             isLoadingReview ||

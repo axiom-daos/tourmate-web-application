@@ -1,4 +1,3 @@
-
 <div class="review-page">
 
   <header class="review-hero">
@@ -7,17 +6,26 @@
       <p>{{ 'reviews.list_subtitle' | translate }}</p>
     </div>
 
-    <button
-      mat-flat-button
-      type="button"
-      class="primary-cta"
-      [disabled]="loading()"
-      (click)="addReview()">
+    @if (canCreateReview()) {
+      <button
+        mat-flat-button
+        type="button"
+        class="primary-cta"
+        [disabled]="loading()"
+        (click)="addReview()">
 
-      <mat-icon aria-hidden="true">rate_review</mat-icon>
-      <span>{{ 'reviews.add_new' | translate }}</span>
-    </button>
+        <mat-icon aria-hidden="true">rate_review</mat-icon>
+        <span>{{ 'reviews.add_new' | translate }}</span>
+      </button>
+    }
   </header>
+
+  @if (!canCreateReview()) {
+    <div class="feedback-message" role="status">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <span>{{ 'reviews.read_only' | translate }}</span>
+    </div>
+  }
 
   @if (loading() && reviews().length === 0) {
     <div class="feedback-message" role="status">
@@ -59,14 +67,16 @@
       <h2>{{ 'reviews.empty_title' | translate }}</h2>
       <p>{{ 'reviews.empty_description' | translate }}</p>
 
-      <button
-        mat-stroked-button
-        type="button"
-        class="empty-btn"
-        (click)="addReview()">
+      @if (canCreateReview()) {
+        <button
+          mat-stroked-button
+          type="button"
+          class="empty-btn"
+          (click)="addReview()">
 
-        {{ 'reviews.add_new' | translate }}
-      </button>
+          {{ 'reviews.add_new' | translate }}
+        </button>
+      }
 
     </section>
   } @else {
@@ -88,6 +98,46 @@
         </button>
       </div>
     }
+
+    <section
+      class="tour-statistics"
+      aria-labelledby="tour-statistics-title">
+
+      <h2 id="tour-statistics-title">
+        {{ 'reviews.statistics_title' | translate }}
+      </h2>
+
+      <div class="statistics-grid">
+        @for (stat of tourReviewStatistics(); track stat.tourId) {
+          <article class="statistics-card">
+            <h3>{{ tourName(stat.tourId) }}</h3>
+
+            <div class="statistics-summary">
+              <mat-icon aria-hidden="true">star</mat-icon>
+              <span>{{ 'reviews.average_rating' | translate }}:</span>
+              <strong>{{ stat.averageRating | number:'1.1-1' }}/5</strong>
+            </div>
+
+            <p>{{ 'reviews.review_count' | translate: { count: stat.reviewCount } }}</p>
+
+            <div class="rating-distribution">
+              @for (stars of [5, 4, 3, 2, 1, 0]; track stars) {
+                <div class="distribution-row">
+                  <span>{{ stars }} ★</span>
+                  <progress
+                    class="distribution-bar"
+                    [value]="stat.distribution[stars]"
+                    [max]="stat.reviewCount"
+                    [attr.aria-label]="'reviews.rating_aria' | translate: { rating: stars }">
+                  </progress>
+                  <span>{{ stat.distribution[stars] }}</span>
+                </div>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    </section>
 
     <section
       class="review-feed"
@@ -160,43 +210,45 @@
               </p>
             </blockquote>
 
-            <footer class="review-card-footer">
-              <div class="review-actions">
+            @if (canManageReview(review.userId)) {
+              <footer class="review-card-footer">
+                <div class="review-actions">
 
-                <button
-                  mat-stroked-button
-                  type="button"
-                  class="edit-btn"
-                  [disabled]="loading()"
-                  [attr.aria-label]="'reviews.edit' | translate"
-                  (click)="editReview(review.id)">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="edit-btn"
+                    [disabled]="loading()"
+                    [attr.aria-label]="'reviews.edit' | translate"
+                    (click)="editReview(review.id)">
 
-                  <mat-icon aria-hidden="true">edit</mat-icon>
-                  {{ 'reviews.edit' | translate }}
-                </button>
+                    <mat-icon aria-hidden="true">edit</mat-icon>
+                    {{ 'reviews.edit' | translate }}
+                  </button>
 
-                <button
-                  mat-icon-button
-                  type="button"
-                  class="delete-btn"
-                  [disabled]="loading() || deletingId() !== null"
-                  [attr.aria-label]="'reviews.delete' | translate"
-                  (click)="deleteReview(review.id)">
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="delete-btn"
+                    [disabled]="loading() || deletingId() !== null"
+                    [attr.aria-label]="'reviews.delete' | translate"
+                    (click)="deleteReview(review.id)">
 
-                  @if (deletingId() === review.id) {
-                    <mat-icon aria-hidden="true">
-                      hourglass_top
-                    </mat-icon>
-                  } @else {
-                    <mat-icon aria-hidden="true">
-                      delete_outline
-                    </mat-icon>
-                  }
+                    @if (deletingId() === review.id) {
+                      <mat-icon aria-hidden="true">
+                        hourglass_top
+                      </mat-icon>
+                    } @else {
+                      <mat-icon aria-hidden="true">
+                        delete_outline
+                      </mat-icon>
+                    }
 
-                </button>
+                  </button>
 
-              </div>
-            </footer>
+                </div>
+              </footer>
+            }
 
           </article>
         }

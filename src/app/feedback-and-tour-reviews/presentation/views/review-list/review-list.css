@@ -1,4 +1,3 @@
-
 /* ==========================================
    FEEDBACK AND TOUR REVIEWS
    Estilos de la lista de reseñas
@@ -588,5 +587,136 @@ blockquote p {
   .review-card:hover .tour-image,
   .primary-cta:hover {
     transform: none !important;
+  }
+}
+
+/* ==========================================
+   ESTADÍSTICAS DE RESEÑAS POR TOUR
+   ========================================== */
+
+.tour-statistics {
+  margin-bottom: 28px;
+}
+
+.tour-statistics > h2 {
+  margin: 0 0 16px;
+  color: #1d312e;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.statistics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.statistics-card {
+  min-width: 0;
+  padding: 20px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(124, 141, 133, 0.16);
+  border-radius: 24px;
+  box-shadow: 0 16px 32px rgba(29, 45, 40, 0.06);
+}
+
+.statistics-card h3 {
+  margin: 0 0 14px;
+  color: #214d43;
+  font-size: 1rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.statistics-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #536d64;
+  font-size: 0.85rem;
+}
+
+.statistics-summary mat-icon {
+  color: #c7953d;
+  flex-shrink: 0;
+}
+
+.statistics-summary strong {
+  color: #214d43;
+  font-size: 1.5rem;
+  font-weight: 900;
+}
+
+.statistics-card p {
+  margin: 8px 0 16px;
+  color: #5d706b;
+  font-size: 0.85rem;
+}
+
+.rating-distribution {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(124, 141, 133, 0.18);
+}
+
+.distribution-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) minmax(24px, auto);
+  align-items: center;
+  gap: 10px;
+  color: #536d64;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.distribution-row span:last-child {
+  text-align: right;
+}
+
+.distribution-bar {
+  display: block;
+  width: 100%;
+  height: 9px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #edece7;
+  color: #c7953d;
+}
+
+.distribution-bar::-webkit-progress-bar {
+  background: #edece7;
+  border-radius: 999px;
+}
+
+.distribution-bar::-webkit-progress-value {
+  background: #c7953d;
+  border-radius: 999px;
+}
+
+.distribution-bar::-moz-progress-bar {
+  background: #c7953d;
+  border-radius: 999px;
+}
+
+@media (max-width: 1100px) {
+  .statistics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .statistics-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .statistics-card {
+    padding: 18px;
+    border-radius: 20px;
   }
 }

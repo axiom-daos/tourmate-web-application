@@ -496,7 +496,12 @@
     "duplicate_review": "Este usuario ya dejó una reseña para este tour.",
     "review_load_error": "No se pudo cargar la reseña.",
     "review_not_ready": "La reseña todavía no está disponible.",
-    "save_error": "No se pudo guardar la reseña."
+    "save_error": "No se pudo guardar la reseña.",
+    "authenticated_author": "Turista autenticado",
+    "access_denied": "No tienes permisos para realizar esta acción.",
+    "read_only": "Estás visualizando las reseñas en modo de solo lectura.",
+    "statistics_title": "Estadísticas por tour",
+    "average_rating": "Calificación promedio"
   },
 
   "about": {

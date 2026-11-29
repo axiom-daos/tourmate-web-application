@@ -12,6 +12,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { ReviewStore } from '../../../application/review.store';
+import { canManageReview, reviewTouristId } from '../../../application/review-access';
 import { IamStore } from '../../../../iam/application/iam.store';
 import { ProfilesStore } from '../../../../profiles/application/profiles.store';
 import { TourManagementStore } from '../../../../tour-management/application/tour-management-store';
@@ -34,7 +35,10 @@ export class ReviewList implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly canCreateReview = computed(() => reviewTouristId() !== null);
+  readonly canManageReview = canManageReview;
   readonly reviews = this.reviewStore.reviews;
+  readonly tourReviewStatistics = this.reviewStore.tourReviewStatistics;
   readonly loading = this.reviewStore.loading;
   readonly error = this.reviewStore.error;
 
@@ -60,10 +64,13 @@ export class ReviewList implements OnInit {
   }
 
   addReview(): void {
+    if (!this.canCreateReview()) return;
     void this.router.navigate(['/feedback-and-tour-reviews/reviews/new']);
   }
 
   editReview(id: number): void {
+    const review = this.reviews().find((item) => item.id === id);
+    if (!review || !this.canManageReview(review.userId)) return;
     if (!Number.isSafeInteger(id) || id <= 0 || this.loading()) {
       return;
     }
@@ -72,6 +79,8 @@ export class ReviewList implements OnInit {
   }
 
   deleteReview(id: number): void {
+    const review = this.reviews().find((item) => item.id === id);
+    if (!review || !this.canManageReview(review.userId)) return;
     if (!Number.isSafeInteger(id) || id <= 0 || this.loading() || this.deletingId() !== null) {
       return;
     }
