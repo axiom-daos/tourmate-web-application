@@ -183,6 +183,18 @@
   background: var(--tm-surface);
 }
 
+.tm-participant-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.tm-participant-info strong {
+  color: var(--deep);
+  overflow-wrap: anywhere;
+}
+
 .tm-banner {
   display: flex;
   align-items: center;

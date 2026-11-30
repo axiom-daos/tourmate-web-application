@@ -17,14 +17,16 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { catchError, forkJoin, of } from 'rxjs';
 import { AuthStorage } from '../../../../iam/infrastructure/auth-storage';
+import { ProfilesStore } from '../../../../profiles/application/profiles.store';
 import { LiveUpdatesPort, PollingLiveUpdatesService } from '../../../application/live-updates.port';
 import { TourMonitoringStore } from '../../../application/tour-monitoring.store';
 import {
   CheckpointView,
   ExecutionIncidentSeverity,
+  ParticipantStatusItemView,
   ParticipantsStatusView,
   resolveMonitoringErrorI18nKey,
   TourExecutionLiveView,
@@ -64,6 +66,8 @@ import {
 export class GuideCurrentTour implements OnInit {
   private readonly api = inject(TourMonitoringApi);
   protected readonly monitoringStore = inject(TourMonitoringStore, { optional: true });
+  protected readonly profilesStore = inject(ProfilesStore, { optional: true });
+  private readonly translate = inject(TranslateService);
   private readonly liveUpdates = inject(LiveUpdatesPort);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
@@ -164,13 +168,24 @@ export class GuideCurrentTour implements OnInit {
   });
 
   protected readonly effectiveParticipants = computed<ParticipantsStatusView | null>(() => {
+    const store = this.monitoringStore;
+    const activeTour = store?.selectedActiveTour?.();
     const backendPs = this.participantsStatus();
     if (backendPs && backendPs.participants.length > 0 && !this.manualTourSelection()) {
       return backendPs;
     }
 
-    const store = this.monitoringStore;
-    const activeTour = store?.selectedActiveTour?.();
+    const liveParticipants = this.liveExecution()?.participants ?? [];
+    if (liveParticipants.length > 0 && !this.manualTourSelection()) {
+      return {
+        tourExecutionId: this.liveExecution()!.id,
+        presentCount: liveParticipants.filter((p) => p.status === 'PRESENT').length,
+        absentCount: liveParticipants.filter((p) => p.status === 'ABSENT').length,
+        pendingCount: liveParticipants.filter((p) => p.status === 'PENDING').length,
+        participants: liveParticipants,
+      };
+    }
+
     if (!store || !activeTour) return backendPs;
 
     const items = (store.participantsForTour?.() ?? []).map((p) => ({
@@ -179,6 +194,7 @@ export class GuideCurrentTour implements OnInit {
       bookingId: p.tourScheduleId,
       status: 'PRESENT' as const,
       checkedInAt: p.joinedAt,
+      touristName: this.resolveTouristName(p.userId),
     }));
 
     return {
@@ -189,6 +205,34 @@ export class GuideCurrentTour implements OnInit {
       participants: items,
     };
   });
+
+  protected participantDisplayName(participant: ParticipantStatusItemView): string {
+    const directName = participant.touristName?.trim();
+    if (directName) {
+      return directName;
+    }
+    const resolved = this.resolveTouristName(participant.touristId);
+    if (resolved) {
+      return resolved;
+    }
+    return `${this.translate.instant('tourExecution.common.tourist')} #${participant.touristId}`;
+  }
+
+  private resolveTouristName(touristId: number): string | null {
+    const profiles = this.profilesStore?.profiles?.() ?? [];
+    const matchedProfile =
+      profiles.find((candidate) => Number(candidate.userId) === Number(touristId)) ??
+      profiles.find((candidate) => Number(candidate.id) === Number(touristId));
+    if (matchedProfile?.fullName?.trim()) {
+      return matchedProfile.fullName.trim();
+    }
+
+    const storeName = this.monitoringStore?.userDisplayName?.(touristId);
+    if (storeName && !storeName.startsWith('#')) {
+      return storeName;
+    }
+    return null;
+  }
 
   protected readonly pauseReason = signal('');
   protected readonly showPauseForm = signal(false);
@@ -232,6 +276,7 @@ export class GuideCurrentTour implements OnInit {
   });
 
   ngOnInit(): void {
+    this.profilesStore?.ensureLoaded?.();
     this.monitoringStore?.ensureLoaded?.();
     this.startPolling();
   }

@@ -233,9 +233,10 @@
             <ul class="tm-participant-list">
               @for (p of ps.participants; track p.participantId) {
                 <li class="tm-participant-row">
-                  <div>
-                    <strong>#{{ p.participantId }} ({{ 'tourExecution.common.tourist' | translate }} #{{ p.touristId }})</strong>
+                  <div class="tm-participant-info">
+                    <strong>{{ participantDisplayName(p) }}</strong>
                     <span class="tm-subtext">
+                      #{{ p.participantId }} ·
                       <mat-icon aria-hidden="true">
                         {{ p.status === 'PRESENT' ? 'check_circle' : 'schedule' }}
                       </mat-icon>

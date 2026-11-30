@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { Observable, of, throwError } from 'rxjs';
+import { Profile } from '../../../../profiles/domain/model/profile.entity';
+import { ProfilesStore } from '../../../../profiles/application/profiles.store';
 import { LiveUpdatesPort } from '../../../application/live-updates.port';
 import { TourMonitoringStore } from '../../../application/tour-monitoring.store';
 import {
@@ -67,6 +69,7 @@ describe('GuideCurrentTour', () => {
         bookingId: 100,
         status: 'PRESENT',
         checkedInAt: '2026-12-01T07:55:00Z',
+        touristName: 'Carlos Mendoza',
       },
       {
         participantId: 102,
@@ -100,6 +103,21 @@ describe('GuideCurrentTour', () => {
         provideTranslateService(),
         { provide: TourMonitoringApi, useValue: mockApi },
         {
+          provide: ProfilesStore,
+          useValue: {
+            ensureLoaded: vi.fn(),
+            profiles: () => [
+              new Profile({
+                id: 4,
+                firstName: 'Lucía',
+                lastName: 'Fernández',
+                email: 'lucia.fernandez@tourmate.pe',
+                userId: 4,
+              }),
+            ],
+          },
+        },
+        {
           provide: TourMonitoringStore,
           useValue: {
             activeExpeditionOptions: () => [],
@@ -132,6 +150,8 @@ describe('GuideCurrentTour', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Plaza de Armas');
+    expect(compiled.textContent).toContain('Carlos Mendoza');
+    expect(compiled.textContent).toContain('Lucía Fernández');
   });
 
   it('should disable complete button when an unresolved CRITICAL incident exists', () => {
