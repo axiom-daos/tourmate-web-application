@@ -5,6 +5,7 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import { Observable, retry} from 'rxjs';
 import {TourSchedule} from '../domain/model/tour-schedule.entity';
 import { Checkpoint } from '../domain/model/checkpoint.entity';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Service()
 export class TourManagementStore {
@@ -262,7 +263,20 @@ export class TourManagementStore {
 
 
   #formatError = (error: unknown, fallback: string): string => {
-    if (error instanceof Error) {
+
+    if (error instanceof HttpErrorResponse) {
+      const body = error.error
+      if(typeof body === 'string' && body.trim()) return body
+      if(body && typeof body === "object") {
+        const message = body.details ?? body.detail ?? body.message ?? body.error;
+        if(message) return message
+      }
+
+      if(error.status === 404) return `${fallback}: Not found`
+      if(error.status === 0) return `${fallback}: Cannot reach the server`
+      return fallback
+    }
+    if (error instanceof  Error) {
       return error.message.includes('Resource not found') ? `${fallback}: Not found` : error.message;
     }
     return fallback;

@@ -8,37 +8,45 @@ import {environment} from '../../../environments/environment';
 import { resource } from '@angular/core';
 
 
-export class TourScheduleApiEndpoint extends BaseApiEndpoint<TourSchedule, TourScheduleResource, TourSchedulesResponse, TourScheduleAssembler> {
+export class TourScheduleApiEndpoint extends BaseApiEndpoint<
+  TourSchedule,
+  TourScheduleResource,
+  TourSchedulesResponse,
+  TourScheduleAssembler
+> {
+  constructor(http: HttpClient) {
+    super(
+      http,
+      environment.tourSchedulesApiBaseUrl + environment.tourmateProviderTourSchedulesEndpointPath,
+      new TourScheduleAssembler(),
+    );
+  }
 
-    constructor(http: HttpClient) {
-      super(http,environment.tourSchedulesApiBaseUrl + environment.tourmateProviderTourSchedulesEndpointPath, new TourScheduleAssembler());
-    }
-
-    changeStatus(tourScheduleId: number, status: string): Observable<TourSchedule> {
-      switch (status) {
-        case 'OPENED': {
-          return this.http
-            .post<TourScheduleResource>(
-              environment.tourSchedulesApiBaseUrl +
-                environment.tourmateProviderTourSchedulesEndpointPath +
-                `/${tourScheduleId}/open`,
-              null,
-            )
-            .pipe(map((resource) => this.assembler.toEntityFromResource(resource)));
-        }
-        case 'CLOSED': {
-          return this.http
-            .post<TourScheduleResource>(
-              environment.tourSchedulesApiBaseUrl +
-                environment.tourmateProviderTourSchedulesEndpointPath +
-                `/${tourScheduleId}/close`,
-              null,
-            )
-            .pipe(map((resource) => this.assembler.toEntityFromResource(resource)));
-        }
-        default:
-          return throwError(() => new Error(`Unsupported status: ${status}`));
+  changeStatus(tourScheduleId: number, status: string): Observable<TourSchedule> {
+    switch (status) {
+      case 'OPENED': {
+        return this.http
+          .post<TourScheduleResource>(
+            environment.tourSchedulesApiBaseUrl +
+              environment.tourmateProviderTourSchedulesEndpointPath +
+              `/${tourScheduleId}/open`,
+            null,
+          )
+          .pipe(map((resource) => this.assembler.toEntityFromResource(resource)));
       }
+      case 'CLOSED': {
+        return this.http
+          .post<TourScheduleResource>(
+            environment.tourSchedulesApiBaseUrl +
+              environment.tourmateProviderTourSchedulesEndpointPath +
+              `/${tourScheduleId}/close`,
+            null,
+          )
+          .pipe(map((resource) => this.assembler.toEntityFromResource(resource)));
+      }
+      default:
+        return throwError(() => new Error(`Unsupported status: ${status}`));
     }
+  }
 
 }
