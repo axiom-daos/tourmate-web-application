@@ -76,6 +76,7 @@ export interface TourExecutionLiveView {
   totalParticipants: number;
   nextCheckpoint: CheckpointView | null;
   checkpoints: CheckpointView[];
+  participants?: ParticipantStatusItemView[];
   incidents: ExecutionIncidentView[];
   activeAlerts: ExecutionAlertView[];
 }
@@ -119,6 +120,7 @@ export interface ParticipantStatusItemView {
   bookingId: number | null;
   status: ParticipantAttendanceStatus;
   checkedInAt: string | null;
+  touristName?: string | null;
 }
 
 export interface ParticipantsStatusView {

@@ -23,7 +23,7 @@ export class ToursApiEndpoint extends BaseApiEndpoint<
   constructor(http: HttpClient) {
     super(
       http,
-      `${environment.toursApiBaseUrl + environment.tourmateProviderToursEndpointPath}`,
+      `${environment.tourmateProviderApiBaseUrl + environment.tourmateProviderToursEndpointPath}`,
       new TourAssembler(),
     );
   }
@@ -32,7 +32,7 @@ export class ToursApiEndpoint extends BaseApiEndpoint<
 
   addCheckpoint(tourId: number, checkpoint: Checkpoint): Observable<Tour> {
     return this.http.post<TourResource>(
-      environment.toursApiBaseUrl +
+      environment.tourmateProviderApiBaseUrl +
       environment.tourmateProviderToursEndpointPath +
       `/${tourId}/checkpoints`,
       this.checkpointAssembler.toRequestFromEntity(checkpoint)
@@ -41,7 +41,7 @@ export class ToursApiEndpoint extends BaseApiEndpoint<
 
   deleteCheckpoint(tourId: number, checkpointId: number): Observable<number> {
     return this.http.delete<number>(
-      environment.toursApiBaseUrl +
+      environment.tourmateProviderApiBaseUrl +
       environment.tourmateProviderToursEndpointPath +
       `/${tourId}/checkpoints/${checkpointId}`
     )
@@ -52,7 +52,7 @@ export class ToursApiEndpoint extends BaseApiEndpoint<
     switch (status) {
       case 'PUBLISHED': {
         return this.http.post<TourResource>(
-          environment.toursApiBaseUrl +
+          environment.tourmateProviderApiBaseUrl +
             environment.tourmateProviderToursEndpointPath +
             `/${tourId}/publish`,
           null,
@@ -60,7 +60,7 @@ export class ToursApiEndpoint extends BaseApiEndpoint<
       }
       case 'UNAVAILABLE': {
         return this.http.post<TourResource>(
-          environment.toursApiBaseUrl+
+          environment.tourmateProviderApiBaseUrl+
             environment.tourmateProviderToursEndpointPath +
             `/${tourId}/make-unavailable`,
           null,
