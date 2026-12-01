@@ -63,6 +63,7 @@ export class ActiveTourForm {
 
   protected isEdit = false;
   protected readonly editFormHydrated = signal(false);
+  protected readonly localErrorKey = signal<string | null>(null);
   private readonly activeTourId = signal<number | null>(null);
 
   constructor() {
@@ -115,7 +116,15 @@ export class ActiveTourForm {
       const id = routeId !== null && Number.isSafeInteger(routeId) && routeId > 0 ? routeId : null;
       this.isEdit = id !== null;
       this.editFormHydrated.set(false);
+      this.localErrorKey.set(null);
       this.activeTourId.set(id);
+    });
+
+    this.form.controls.guideId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.localErrorKey.set(null);
+    });
+    this.form.controls.startedAt.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.localErrorKey.set(null);
     });
   }
 
@@ -136,6 +145,14 @@ export class ActiveTourForm {
     }
 
     const values = this.form.getRawValue();
+    const startedAtIso = new Date(values.startedAt).toISOString();
+
+    if (this.store.hasGuideTourOnSameDay(values.guideId!, startedAtIso, this.activeTourId())) {
+      this.localErrorKey.set('activeTour.error.guide-same-day');
+      return;
+    }
+
+    this.localErrorKey.set(null);
     const activeTour = new ActiveTour({
       id: this.activeTourId() ?? 0,
       tourScheduleId: values.tourScheduleId!,
@@ -143,17 +160,19 @@ export class ActiveTourForm {
       status: values.status,
       currentLatitude: values.currentLatitude!,
       currentLongitude: values.currentLongitude!,
-      startedAt: new Date(values.startedAt).toISOString(),
+      startedAt: startedAtIso,
       finishedAt: values.finishedAt ? new Date(values.finishedAt).toISOString() : '',
     });
 
-    if (this.isEdit) {
-      this.store.updateActiveTour(activeTour);
-    } else {
-      this.store.addActiveTour(activeTour);
-    }
+    const navigateToList = (): void => {
+      void this.router.navigate(['/monitoring/active-tours']);
+    };
 
-    this.router.navigate(['/monitoring/active-tours']).then();
+    if (this.isEdit) {
+      this.store.updateActiveTour(activeTour, navigateToList);
+    } else {
+      this.store.addActiveTour(activeTour, navigateToList);
+    }
   }
 
   private toLocalDateTime(date: Date): string {

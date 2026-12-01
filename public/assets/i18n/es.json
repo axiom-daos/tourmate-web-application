@@ -364,7 +364,8 @@
       "guide-required": "Selecciona un guía.",
       "coordinates-required": "Las coordenadas son obligatorias. Selecciona un horario con puntos de control o ingrésalas manualmente.",
       "latitude-range": "La latitud debe estar entre -90 y 90.",
-      "longitude-range": "La longitud debe estar entre -180 y 180."
+      "longitude-range": "La longitud debe estar entre -180 y 180.",
+      "guide-same-day": "No se puede asignar más de 1 tour al mismo guía en el mismo día."
     }
   },
   "liveMonitoring": {

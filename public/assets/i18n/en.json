@@ -363,7 +363,8 @@
       "guide-required": "Select a tour guide.",
       "coordinates-required": "Coordinates are required. Select a schedule with checkpoints or enter them manually.",
       "latitude-range": "Latitude must be between -90 and 90.",
-      "longitude-range": "Longitude must be between -180 and 180."
+      "longitude-range": "Longitude must be between -180 and 180.",
+      "guide-same-day": "A tour guide cannot be assigned more than 1 active tour on the same day."
     }
   },
   "liveMonitoring": {

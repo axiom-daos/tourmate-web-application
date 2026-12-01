@@ -92,7 +92,9 @@
     @if (!isEdit) {
       <p class="coordinate-hint">{{ 'activeTour.coordinates-hint' | translate }}</p>
     }
-    @if (store.error()) {
+    @if (localErrorKey(); as errKey) {
+      <p class="form-error" role="alert">{{ errKey | translate }}</p>
+    } @else if (store.error()) {
       <p class="form-error" role="alert">{{ store.error() }}</p>
     }
 

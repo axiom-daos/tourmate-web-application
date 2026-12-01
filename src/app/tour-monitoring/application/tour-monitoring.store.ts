@@ -698,11 +698,40 @@ export class TourMonitoringStore {
     return computed(() => id ? this.activeTours().find(c => this.idsMatch(c.id, id)) : undefined);
   }
 
+  hasGuideTourOnSameDay(
+    guideId: number,
+    startedAt: string,
+    excludeActiveTourId?: number | null,
+  ): boolean {
+    const targetDay = this.toCalendarDayKey(startedAt);
+    if (!targetDay || !guideId) return false;
+    return this.activeTours().some(existing => {
+      if (excludeActiveTourId != null && this.idsMatch(existing.id, excludeActiveTourId)) {
+        return false;
+      }
+      if (!this.idsMatch(existing.guideId, guideId)) {
+        return false;
+      }
+      return this.toCalendarDayKey(existing.startedAt) === targetDay;
+    });
+  }
+
+  private toCalendarDayKey(rawDate: string | null | undefined): string | null {
+    if (!rawDate || !rawDate.trim()) return null;
+    const parsed = new Date(rawDate);
+    if (Number.isNaN(parsed.getTime())) return null;
+    const year = parsed.getFullYear();
+    const month = String(parsed.getMonth() + 1).padStart(2, '0');
+    const day = String(parsed.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   /**
    * adds a new activeTour.
    * @param activeTour - The activeTour to add.
+   * @param onSuccess - Optional callback invoked after successful creation.
    */
-  addActiveTour = (activeTour: ActiveTour): void => {
+  addActiveTour = (activeTour: ActiveTour, onSuccess?: () => void): void => {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
     this.tourMonitoringApi.createActiveTour(activeTour).subscribe({
@@ -712,6 +741,7 @@ export class TourMonitoringStore {
         );
         this.activeToursSignal.update(activeTours => [...activeTours, assignedActiveTour]);
         this.loadingSignal.set(false);
+        onSuccess?.();
       },
       error: err => {
         this.errorSignal.set(this.formatError(err, 'Failed to create activeTour'));
@@ -723,8 +753,9 @@ export class TourMonitoringStore {
   /**
    * Updates an existing activeTour.
    * @param updatedActiveTour - The activeTour to update.
+   * @param onSuccess - Optional callback invoked after successful update.
    */
-  updateActiveTour = (updatedActiveTour: ActiveTour): void => {
+  updateActiveTour = (updatedActiveTour: ActiveTour, onSuccess?: () => void): void => {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
     this.tourMonitoringApi.updateActiveTour(updatedActiveTour).subscribe({
@@ -735,6 +766,7 @@ export class TourMonitoringStore {
           activeTours.map(c => this.idsMatch(c.id, activeTour.id) ? activeTour : c)
         );
         this.loadingSignal.set(false);
+        onSuccess?.();
       },
       error: err => {
         this.errorSignal.set(this.formatError(err, 'Failed to update activeTour'));
