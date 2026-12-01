@@ -14,7 +14,7 @@ export class AgenciesApiEndpoint extends BaseApiEndpoint<
   constructor(http: HttpClient) {
     super(
       http,
-      `${environment.agenciesApiBaseUrl}${environment.tourmateProviderAgenciesEndpointPath}`,
+      `${environment.tourmateProviderApiBaseUrl}${environment.tourmateProviderAgenciesEndpointPath}`,
       new AgencyAssembler(),
     );
   }

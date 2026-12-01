@@ -23,7 +23,7 @@ export class TourScheduleApiEndpoint extends BaseApiEndpoint<
   constructor(http: HttpClient) {
     super(
       http,
-      environment.tourSchedulesApiBaseUrl + environment.tourmateProviderTourSchedulesEndpointPath,
+      environment.tourmateProviderApiBaseUrl + environment.tourmateProviderTourSchedulesEndpointPath,
       new TourScheduleAssembler(),
     );
   }
@@ -33,7 +33,7 @@ export class TourScheduleApiEndpoint extends BaseApiEndpoint<
       case 'OPENED': {
         return this.http
           .post<TourScheduleResource>(
-            environment.tourSchedulesApiBaseUrl +
+            environment.tourmateProviderApiBaseUrl +
               environment.tourmateProviderTourSchedulesEndpointPath +
               `/${tourScheduleId}/open`,
             null,
@@ -43,7 +43,7 @@ export class TourScheduleApiEndpoint extends BaseApiEndpoint<
       case 'CLOSED': {
         return this.http
           .post<TourScheduleResource>(
-            environment.tourSchedulesApiBaseUrl +
+            environment.tourmateProviderApiBaseUrl +
               environment.tourmateProviderTourSchedulesEndpointPath +
               `/${tourScheduleId}/close`,
             null,
@@ -57,7 +57,7 @@ export class TourScheduleApiEndpoint extends BaseApiEndpoint<
 
   addParticipant(tourScheduleId: number, participant: Participant): Observable<TourSchedule> {
     return this.http.post<TourScheduleResource>(
-      environment.tourSchedulesApiBaseUrl +
+      environment.tourmateProviderApiBaseUrl +
       environment.tourmateProviderTourSchedulesEndpointPath +
       `/${tourScheduleId}/participants`,
       this.participantAssembler.toResourceFromEntity(participant)

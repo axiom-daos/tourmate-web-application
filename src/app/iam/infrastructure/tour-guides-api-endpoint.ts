@@ -14,7 +14,7 @@ export class TourGuidesApiEndpoint extends BaseApiEndpoint<
   constructor(http: HttpClient) {
     super(
       http,
-      `${environment.tourGuidesApiBaseUrl}${environment.tourmateProviderTourGuidesEndpointPath}`,
+      `${environment.tourmateProviderApiBaseUrl}${environment.tourmateProviderTourGuidesEndpointPath}`,
       new TourGuideAssembler(),
     );
   }
