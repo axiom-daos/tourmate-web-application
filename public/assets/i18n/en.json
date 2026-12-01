@@ -307,6 +307,17 @@
       "max_capacity_required": "Maximum capacity is required."
     }
   },
+  "participants": {
+    "list_title": "Participants",
+    "list_description": "List of tourist for this tour schedule",
+    "new_title": "Participant Form",
+    "form_description": "Add a new Participant to this tour schedule",
+    "user": "User",
+    "add": "Add user",
+    "error": {
+      "user_required": "User is required"
+    }
+  },
   "activeTours": {
     "list_title": "Active Tours",
     "id": "ID",
@@ -524,7 +535,8 @@
   },
   "common": {
     "loading": "Loading...",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "back": "Back"
   },
   "incidents": {
     "list_title": "Incident response",
