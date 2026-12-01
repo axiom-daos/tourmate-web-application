@@ -1,0 +1,29 @@
+<section class="form-page">
+  <header class="form-heading">
+    <h2>{{ 'participants.new_title' | translate }}</h2>
+    <p>{{ 'participants.form_description' | translate }}</p>
+  </header>
+
+  <form class="form-card" [formGroup]="form" (ngSubmit)="submit()">
+    <div class="form-grid">
+      <mat-form-field appearance="outline" class="field-wide">
+        <mat-label>{{ 'participants.user' | translate }}</mat-label>
+        <mat-select formControlName="userId" required>
+          @for (user of users(); track user.id) {
+            <mat-option [value]="user.id">{{ user.username }} · {{ user.role }}</mat-option>
+          }
+        </mat-select>
+        @if (form.get('userId')?.touched && form.get('userId')!.hasError('required')) {
+          <mat-error>{{ 'participants.error.user_required' | translate }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <div class="form-actions">
+      <button mat-button type="button" (click)="back()">{{ 'common.cancel' | translate }}</button>
+      <button mat-raised-button color="primary" type="submit" [disabled]="form.invalid">
+        {{ 'participants.add' | translate }}
+      </button>
+    </div>
+  </form>
+</section>
