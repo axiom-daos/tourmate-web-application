@@ -307,6 +307,17 @@
       "max_capacity_required": "La capacidad máxima es obligatoria."
     }
   },
+  "participants": {
+    "list_title": "Participantes",
+    "list_description": "Lista de turistas para este tour programado",
+    "new_title": "Formulario de participantes",
+    "form_description": "Agregar un nuevo participante a este calendario de tour",
+    "user": "Usuario",
+    "add": "Agregar usuario",
+    "error": {
+      "user_required": "Usuario es requerido"
+    }
+  },
   "activeTours": {
     "list_title": "Tours Activos",
     "id": "ID",
@@ -526,7 +537,8 @@
   },
   "common": {
     "loading": "Cargando...",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "back": "Regresar"
   },
   "incidents": {
     "list_title": "Atención de incidentes",

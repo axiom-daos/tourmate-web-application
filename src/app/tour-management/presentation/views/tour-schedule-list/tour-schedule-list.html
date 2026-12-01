@@ -64,6 +64,20 @@
 
         <th mat-header-cell *matHeaderCellDef>{{ 'tour_schedules.actions' | translate }}</th>
         <td mat-cell *matCellDef="let tourSchedule" class="actions-cell">
+
+          @if (tourSchedule.status === 'OPENED') {
+            <button
+              mat-icon-button
+              [attr.aria-label]="'tour_schedules.add_participant' | translate"
+              (click)="addParticipant(tourSchedule.id)">
+              <mat-icon>person_add</mat-icon>
+            </button>
+          }
+
+          <button mat-icon-button [attr.aria-label]="'participants.list_title' | translate" (click)="viewParticipants(tourSchedule.id)">
+            <mat-icon>group</mat-icon>
+          </button>
+
           @if(tourSchedule.status === 'OPENED' || tourSchedule.status === 'CLOSED') {
             <button
               mat-icon-button

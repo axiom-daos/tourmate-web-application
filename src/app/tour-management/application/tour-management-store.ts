@@ -6,6 +6,7 @@ import { Observable, retry} from 'rxjs';
 import {TourSchedule} from '../domain/model/tour-schedule.entity';
 import { Checkpoint } from '../domain/model/checkpoint.entity';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Participant } from '../domain/model/participant.entity';
 
 @Service()
 export class TourManagementStore {
@@ -186,7 +187,7 @@ export class TourManagementStore {
               }) : t))
       },
       error: (err) => {
-        this.#errorSignal.set(this.#formatError(err, 'Failed to add checkpoint'));
+        this.#errorSignal.set(this.#formatError(err, 'Failed to delete checkpoint'));
         this.#loadingSignal.set(false);
       },
     })
@@ -221,7 +222,7 @@ export class TourManagementStore {
           );
         },
         error: (err) => {
-          this.#errorSignal.set(this.#formatError(err, 'Failed to add checkpoint'));
+          this.#errorSignal.set(this.#formatError(err, 'Failed to change tour schedule status'));
           this.#loadingSignal.set(false);
         },
       });
@@ -257,6 +258,27 @@ export class TourManagementStore {
         this.#loadingSignal.set(false)
       }
     })
+  }
+
+  addParticipant = (tourScheduleId: number, participant: Participant): void => {
+    this.#loadingSignal.set(true)
+    this.#errorSignal.set(null)
+    this.tourManagementApi
+      .addParticipant(tourScheduleId, participant)
+      .pipe(retry(2))
+      .subscribe({
+        next: (tourSchedule) => {
+          this.#tourSchedulesSignal.update((tours) =>
+            tours.map((t) => (t.id === tourSchedule.id ? tourSchedule : t)),
+          );
+          this.#loadingSignal.set(false);
+          this.#errorSignal.set(null);
+        },
+        error: (err) => {
+          this.#errorSignal.set(this.#formatError(err, 'Failed to add participant'));
+          this.#loadingSignal.set(false);
+        },
+      });
   }
 
 

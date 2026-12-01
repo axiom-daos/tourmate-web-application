@@ -8,6 +8,7 @@ import {TourScheduleApiEndpoint} from './tour-schedule-api-endpoint';
 import {TourSchedule} from '../domain/model/tour-schedule.entity';
 import {Checkpoint} from '../domain/model/checkpoint.entity';
 import {CheckpointsApiEndpoint} from './checkpoints-api-endpoint';
+import { Participant } from '../domain/model/participant.entity';
 
 @Service()
 export class TourManagementApi extends BaseApi {
@@ -50,6 +51,9 @@ export class TourManagementApi extends BaseApi {
     this.#tourSchedulesEndpoint.changeStatus(tourScheduleId, status)
 
   deleteTourSchedule = (id: number): Observable<void> => this.#tourSchedulesEndpoint.delete(id);
+
+  addParticipant = (tourScheduleId: number, participant: Participant): Observable<TourSchedule> =>
+    this.#tourSchedulesEndpoint.addParticipant(tourScheduleId, participant)
 
   getCheckpointsForTour = (tourId: number): Observable<Checkpoint[]> =>
     this.#checkpointsEndpoint.getForTour(tourId);

@@ -1,0 +1,150 @@
+:host {
+  display: block;
+}
+
+.pt-page {
+  width: min(100%, 940px);
+  margin: 0 auto;
+}
+
+.pt-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.eyebrow {
+  color: var(--tm-muted);
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pt-heading h2 {
+  margin: 5px 0 3px;
+  font-size: clamp(1.65rem, 3vw, 2.15rem);
+  letter-spacing: -0.045em;
+}
+
+.pt-heading p {
+  margin: 0;
+  color: var(--tm-muted);
+}
+
+.pt-head-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.add-btn {
+  min-height: 42px;
+  padding-inline: 18px;
+  border-radius: 9px;
+  color: white !important;
+  background: var(--tm-forest) !important;
+}
+
+.pt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.pt-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--tm-border);
+  border-radius: 14px;
+  background: var(--tm-surface);
+  transition: border-color 0.15s;
+}
+
+.pt-card:hover {
+  border-color: var(--tm-forest);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--tm-forest);
+  color: white;
+  font-weight: 800;
+}
+
+.pt-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.pt-info strong {
+  letter-spacing: -0.01em;
+}
+
+.pt-info small {
+  color: var(--tm-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feedback-panel {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+}
+
+.error-panel {
+  border: 1px solid #c0392b;
+  color: #c0392b;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 48px 24px;
+  border: 1.5px dashed var(--tm-border);
+  border-radius: 14px;
+  text-align: center;
+  background: var(--tm-surface);
+}
+
+.empty mat-icon {
+  font-size: 40px;
+  width: 40px;
+  height: 40px;
+  color: var(--tm-muted);
+}
+
+.empty h3 {
+  margin: 8px 0 0;
+}
+
+.empty p {
+  margin: 0;
+  color: var(--tm-muted);
+}
+
+@media (max-width: 620px) {
+  .pt-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pt-head-actions {
+    justify-content: space-between;
+  }
+}

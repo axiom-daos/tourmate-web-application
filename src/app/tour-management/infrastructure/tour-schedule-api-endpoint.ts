@@ -6,6 +6,9 @@ import {HttpClient, HttpErrorResponse} from "@angular/common/http";
 import { map, Observable, throwError } from 'rxjs';
 import {environment} from '../../../environments/environment';
 import { resource } from '@angular/core';
+import { Participant } from '../domain/model/participant.entity';
+import { ParticipantResource } from './participant-response';
+import { ParticipantAssembler } from './participant-assembler';
 
 
 export class TourScheduleApiEndpoint extends BaseApiEndpoint<
@@ -14,6 +17,9 @@ export class TourScheduleApiEndpoint extends BaseApiEndpoint<
   TourSchedulesResponse,
   TourScheduleAssembler
 > {
+
+  private readonly participantAssembler = new ParticipantAssembler()
+
   constructor(http: HttpClient) {
     super(
       http,
@@ -47,6 +53,15 @@ export class TourScheduleApiEndpoint extends BaseApiEndpoint<
       default:
         return throwError(() => new Error(`Unsupported status: ${status}`));
     }
+  }
+
+  addParticipant(tourScheduleId: number, participant: Participant): Observable<TourSchedule> {
+    return this.http.post<TourScheduleResource>(
+      environment.tourSchedulesApiBaseUrl +
+      environment.tourmateProviderTourSchedulesEndpointPath +
+      `/${tourScheduleId}/participants`,
+      this.participantAssembler.toResourceFromEntity(participant)
+    ).pipe(map(tourSchedule => this.assembler.toEntityFromResource(tourSchedule)))
   }
 
 }

@@ -98,8 +98,16 @@ export class TourScheduleList {
     this.store.changeTourScheduleStatus(tourSchedule.id, next);
   }
 
+  protected addParticipant(id: number): void {
+    this.#router.navigate(['/management/tour-schedules',id,'participants','new']).then()
+  }
+
   protected editTourSchedule(id: number): void {
     this.#router.navigate(['/management/tour-schedules', id, 'edit']).then();
+  }
+
+  protected viewParticipants(id: number) {
+    this.#router.navigate(['management/tour-schedules',id,'participants']).then()
   }
 
   protected deleteTourSchedule(id: number): void {
