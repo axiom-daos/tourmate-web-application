@@ -1,3 +1,4 @@
+import {DatePipe} from '@angular/common';
 import {Component, computed, inject, signal} from '@angular/core';
 import {TourMonitoringStore} from '../../../application/tour-monitoring.store';
 import {Router, RouterLink} from '@angular/router';
@@ -16,6 +17,7 @@ import {MatIconModule} from '@angular/material/icon';
 @Component({
   selector: 'app-active-tour-list',
   imports: [
+    DatePipe,
     MatCardModule,
     MatButton,
     MatIconModule,

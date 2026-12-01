@@ -90,6 +90,11 @@
                 <strong>#{{ activeTour.tourScheduleId }}</strong>
               </div>
               <div class="card-detail">
+                <mat-icon aria-hidden="true">schedule</mat-icon>
+                <span>{{ 'activeTour.startedAt' | translate }}</span>
+                <strong>{{ activeTour.startedAt ? (activeTour.startedAt | date: 'short') : '—' }}</strong>
+              </div>
+              <div class="card-detail">
                 <mat-icon aria-hidden="true">person</mat-icon>
                 <span>{{ 'activeTours.assigned-guide' | translate }}</span>
                 <strong>{{ guideName(activeTour) }}</strong>
