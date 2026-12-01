@@ -1,0 +1,40 @@
+<section class="pt-page">
+  <header class="pt-heading">
+    <div>
+      <h2>{{ 'participants.list_title' | translate }}</h2>
+      <p>
+        {{ 'participants.list_description' | translate }}
+        @if (tourSchedule()) {
+          · {{ participants().length }} / {{ tourSchedule()!.maxCapacity }}
+        }
+      </p>
+    </div>
+    <div class="pt-head-actions">
+      <button mat-button (click)="back()">{{ 'common.back' | translate }}</button>
+    </div>
+  </header>
+
+  @if (store.error()) {
+    <div class="feedback-panel error-panel" role="alert">{{ store.error() }}</div>
+  }
+
+  @if (participants().length === 0) {
+    <div class="empty">
+      <mat-icon>group</mat-icon>
+      <h3>{{ 'participants.empty_title' | translate }}</h3>
+      <p>{{ 'participants.empty_description' | translate }}</p>
+    </div>
+  } @else {
+    <ul class="pt-list">
+      @for (p of participants(); track p.userId) {
+        <li class="pt-card">
+          <span class="avatar">{{ (p.user?.username ?? '?').charAt(0).toUpperCase() }}</span>
+          <div class="pt-info">
+            <strong>{{ p.user?.username ?? ('participants.unknown_user' | translate) }}</strong>
+            <small>{{ ('ID ' + p.userId) }}</small>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>
