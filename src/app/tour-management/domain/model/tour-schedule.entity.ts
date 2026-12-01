@@ -1,5 +1,6 @@
 import {BaseEntity} from '../../../shared/domain/model/base-entity';
 import {Tour} from './tour.entity';
+import { Participant } from './participant.entity';
 
 export class TourSchedule implements BaseEntity {
 
@@ -9,6 +10,7 @@ export class TourSchedule implements BaseEntity {
   #maxCapacity: number
   #status: string
   #tour: Tour | null;
+  #participants: Participant[] | null
 
 
   constructor(tourSchedule: {
@@ -18,6 +20,7 @@ export class TourSchedule implements BaseEntity {
     maxCapacity: number;
     status: string;
     tour?: Tour | null;
+    participants?: Participant[] | null
   }) {
 
     this.#id = tourSchedule.id
@@ -26,6 +29,7 @@ export class TourSchedule implements BaseEntity {
     this.#maxCapacity = tourSchedule.maxCapacity
     this.#status = tourSchedule.status
     this.#tour = tourSchedule.tour ?? null;
+    this.#participants = tourSchedule.participants ?? null
   }
 
   get tour(): Tour | null {
@@ -75,4 +79,10 @@ export class TourSchedule implements BaseEntity {
   set status(value: string) {
     this.#status = value;
   }
+
+  get participants(): Participant[] | null {
+    return this.#participants
+  }
+
+
 }
