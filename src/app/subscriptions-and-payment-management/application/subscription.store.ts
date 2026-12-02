@@ -1,6 +1,6 @@
-import { computed, DestroyRef, inject, Injectable, Signal, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, Signal, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { retry, switchMap } from 'rxjs';
+import { finalize, retry, switchMap } from 'rxjs';
 import { AuthStorage } from '../../iam/infrastructure/auth-storage';
 import { SubscriptionsAndPaymentApi } from '../infrastructure/subscriptions-and-payment-api';
 import { Plan } from '../domain/model/plan.entity';
@@ -85,8 +85,27 @@ export class SubscriptionStore {
     return renewal.toISOString();
   });
 
+  private pendingLoads = 0;
+  private lastLoadedToken: string | null = null;
+
   constructor() {
-    this.loadAll();
+    effect(() => {
+      const token = AuthStorage.session()?.token ?? null;
+      if (!token) {
+        this.lastLoadedToken = null;
+        this.plansSignal.set([]);
+        this.subscriptionsSignal.set([]);
+        this.paymentsSignal.set([]);
+        this.errorSignal.set(null);
+        this.loadingSignal.set(false);
+        return;
+      }
+
+      if (token !== this.lastLoadedToken) {
+        this.lastLoadedToken = token;
+        this.loadAll();
+      }
+    });
   }
 
   /**
@@ -98,23 +117,36 @@ export class SubscriptionStore {
     this.loadPayments();
   }
 
+  private beginLoad(): void {
+    this.pendingLoads += 1;
+    this.loadingSignal.set(true);
+    this.errorSignal.set(null);
+  }
+
+  private endLoad(): void {
+    this.pendingLoads = Math.max(0, this.pendingLoads - 1);
+    if (this.pendingLoads === 0) {
+      this.loadingSignal.set(false);
+    }
+  }
+
   /**
    * Loads all available subscription plans.
    */
   loadPlans(): void {
-    this.loadingSignal.set(true);
-    this.errorSignal.set(null);
+    this.beginLoad();
     this.api
       .getPlans()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() => this.endLoad()),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (plans) => {
           this.plansSignal.set(plans);
-          this.loadingSignal.set(false);
         },
         error: (err) => {
           this.errorSignal.set(this.formatError(err, 'Failed to load plans'));
-          this.loadingSignal.set(false);
         },
       });
   }
@@ -123,19 +155,19 @@ export class SubscriptionStore {
    * Loads all subscriptions.
    */
   loadSubscriptions(): void {
-    this.loadingSignal.set(true);
-    this.errorSignal.set(null);
+    this.beginLoad();
     this.api
       .getSubscriptions()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() => this.endLoad()),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (subs) => {
           this.subscriptionsSignal.set(subs);
-          this.loadingSignal.set(false);
         },
         error: (err) => {
           this.errorSignal.set(this.formatError(err, 'Failed to load subscriptions'));
-          this.loadingSignal.set(false);
         },
       });
   }
@@ -144,19 +176,19 @@ export class SubscriptionStore {
    * Loads all payments history.
    */
   loadPayments(): void {
-    this.loadingSignal.set(true);
-    this.errorSignal.set(null);
+    this.beginLoad();
     this.api
       .getPayments()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() => this.endLoad()),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (payments) => {
           this.paymentsSignal.set(payments);
-          this.loadingSignal.set(false);
         },
         error: (err) => {
           this.errorSignal.set(this.formatError(err, 'Failed to load payments'));
-          this.loadingSignal.set(false);
         },
       });
   }
